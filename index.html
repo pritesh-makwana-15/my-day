@@ -44,7 +44,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .task{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
 .task:first-child{border-top:0}
 .task.done .title{text-decoration:line-through;color:var(--muted)}
-.title{font-weight:600}
+.title{font-weight:600;overflow-wrap:anywhere}
 .sub{display:flex;gap:8px;align-items:center;margin:6px 0 0;color:var(--text);font-size:.95rem}
 .sub input[type=checkbox]{width:20px;height:20px}
 .sub.done span{text-decoration:line-through;color:var(--muted)}
@@ -65,7 +65,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .big{font-size:1.9rem;font-weight:700;line-height:1.1}
 .count{text-align:right;font-weight:700;color:var(--accent);white-space:nowrap}
 .day.past{opacity:.6}
-.day.today{border-color:var(--accent);border-width:2px}
+.day.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .badge{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:#fff;flex:none}
 .link{cursor:pointer}
 .seg{display:flex;gap:6px;margin-top:10px}
@@ -86,8 +86,32 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .banner{border-color:var(--warn)}
 .tag.wip{background:var(--warn);color:var(--card)}
 .task.wip{border-left:4px solid var(--warn);padding-left:8px}
-button.wipbtn{min-height:36px;padding:2px 14px;font-size:.8rem;font-weight:700;color:var(--warn);border-color:var(--warn);margin-right:auto}
-button.wipbtn[aria-pressed=true],.taskbar button[data-v=wip][aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:var(--card)}
+/* one task card for every list: checkbox, details, three icon buttons */
+.task.tcard{flex-direction:column;align-items:stretch;gap:0;padding:6px 0}
+.trow{display:flex;align-items:center;gap:8px;min-width:0}
+.trow>.link{flex:1;min-width:0;min-height:40px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
+.tbtns{display:flex;align-items:center;gap:2px;flex:none}
+.tbtns button,.tbtns button.del{width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:0;border-radius:10px;background:none;align-self:center}
+.tbtns .ic,.tcard .subrow .del .ic{width:22px;height:22px}
+.tbtns button.tbtn{color:var(--muted)}
+.tbtns button.wipbtn{color:var(--warn)}
+.tbtns button.wipbtn[aria-pressed=true]{background:var(--soft)}
+.tbtns button.wipbtn[aria-pressed=true] .ic{fill:currentColor}
+.taskbar button[data-v=wip][aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:var(--card)}
+.tcard .sublist{padding-left:32px}
+.tcard .subrow .del{width:40px;height:40px;min-width:40px;min-height:40px;align-self:center}
+.tcard .subrow{min-height:40px}
+.tcard .subrow .sub{min-height:40px;overflow-wrap:anywhere}
+.listtools{display:flex;justify-content:flex-end}
+.task.examline>button.del{width:40px;height:40px;min-width:40px;min-height:40px;align-self:center}
+#fab{position:fixed;z-index:6;right:max(16px,calc(50% - 304px));bottom:calc(76px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;padding:0;background:var(--accent);border-color:var(--accent);color:var(--on);box-shadow:0 4px 14px #0006}
+#fab .ic{width:28px;height:28px}
+#fab[hidden],body:has(dialog[open]) #fab{display:none}
+body.has-fab{padding-bottom:calc(152px + env(safe-area-inset-bottom))}
+body.has-fab #toast{bottom:calc(144px + env(safe-area-inset-bottom))}
+body:has(#undobar:not([hidden])) #fab{bottom:calc(140px + env(safe-area-inset-bottom))}
+body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(216px + env(safe-area-inset-bottom))}
+@media (max-width:360px){main{padding-left:8px;padding-right:8px}.card{padding-left:8px;padding-right:8px}.trow{gap:6px}header{padding-left:8px;padding-right:8px}}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0 0}
 .facts dt{color:var(--muted);font-size:.85rem}
 .facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
@@ -136,6 +160,8 @@ body.selecting #toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 <nav><div class="wrap" id="nav"></div></nav>
 <dialog id="dlg"></dialog>
 <dialog id="ask"></dialog>
+<dialog id="dlg2"></dialog>
+<button id="fab" aria-label="Add a new task or project" hidden></button>
 <div id="selbar" hidden></div>
 <div id="undobar" role="status" hidden></div>
 <div id="toast" role="status"></div>
@@ -358,7 +384,7 @@ async function reloadData() {
   const text = await get('data');
   if (text === undefined) return;
   data = normalize(JSON.parse(text)); rev = await get('rev') || 0;
-  $('#dlg').close(); $('#ask').close(); stopSelecting(); hideUndo();
+  $('#dlg2').close(); $('#dlg').close(); $('#ask').close(); stopSelecting(); hideUndo();
   render();
 }
 if (channel) channel.onmessage = () => { if (canSave && !saving) reloadData().catch(() => {}); };
@@ -407,6 +433,7 @@ async function start() {
 /* Shown instead of the app when loading fails. Nothing is written unless a button is pressed. */
 function showError(message) {
   canSave = false;
+  $('#fab').hidden = true;
   $('#nav').innerHTML = '';
   $('#themebtn').hidden = true;
   const old = oldCopy();
@@ -525,7 +552,6 @@ function setStatus(t, status) {
 const shown = list => ui.status === 'all' ? list : list.filter(t => statusOf(t) === ui.status);
 const filterBar = () => seg('status', ui.status, [['all','All'], ...Object.entries(STATUS)]);
 const none = text => empty(ui.status === 'all' ? text : `No ${STATUS[ui.status]} tasks here.`);
-const wipButton = t => `<button type="button" class="wipbtn" data-act="wip" ${idAttr(t.id)} aria-pressed="${!!t.wip}" aria-label="Work in progress: ${esc(taskTitle(t))}">WIP</button>`;
 
 function examStatus(e) {
   const now = new Date();
@@ -564,17 +590,24 @@ function taskHTML(t, o={}) {
     + (t.repeat ? `<span class="tag">${{daily:'Daily',weekly:'Weekly',monthly:'Monthly'}[t.repeat]}</span>` : '');
   const extra = t.title ? [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ') : '';
   const note = [extra, head ? t.note : ''].filter(Boolean).join('\n');
-  return `<div class="task ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
-    <input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
-    <div class="grow"><div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${tag}</div><div class="muted">${meta.join(' · ')}</div>
-    ${note ? `<div class="muted pre">${esc(note)}</div>` : ''}</div>
-    ${t.subtasks.map(s => `<div class="subrow"><label class="sub ${s.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(s.id)}" ${s.done?'checked':''}><span>${esc(s.text)}</span></label>${del('subtask', t.id, s.id)}</div>`).join('')}
-    <div class="actions">${t.done ? '' : wipButton(t)}${o.edit ? `${o.move ? btn('up','up','',`${idAttr(t.id)} aria-label="Move up" ${o.first?'disabled':''}`) + btn('down','down','',`${idAttr(t.id)} aria-label="Move down" ${o.last?'disabled':''}`) : ''}
-      ${btn('editTask','edit','Edit / Move',idAttr(t.id))}` : ''}</div>
-    </div>${del('task', t.id)}</div>`;
+  return `<div class="task tcard ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
+    <div class="trow"><input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
+      <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${tag}</div>${meta.length ? `<div class="muted">${meta.join(' · ')}</div>` : ''}
+        ${note ? `<div class="muted pre">${esc(note)}</div>` : ''}</div>
+      <div class="tbtns">${taskButtons(t, o)}</div></div>
+    ${t.subtasks.length ? `<div class="sublist">${t.subtasks.map(x => `<div class="subrow"><label class="sub ${x.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.text)}</span></label>${del('subtask', t.id, x.id)}</div>`).join('')}</div>` : ''}</div>`;
 }
+/* WIP, Edit, Delete; or the arrows while reordering; or the tick box while selecting. */
+function taskButtons(t, o) {
+  if (selecting) return del('task', t.id);
+  const name = esc(taskTitle(t));
+  const button = (act, ic, cls, label, extra='') => `<button type="button" class="${cls}" data-act="${act}" ${idAttr(t.id)} aria-label="${label}: ${name}" title="${label}" ${extra}>${icon(ic)}</button>`;
+  if (o.move && ui.reorder) return button('up','up','tbtn','Move up', o.first?'disabled':'') + button('down','down','tbtn','Move down', o.last?'disabled':'');
+  return button('wip','play','wipbtn','Work in progress', `aria-pressed="${!!t.wip}"`) + button('editTask','edit','tbtn','Edit or move') + del('task', t.id);
+}
+const reorderButton = () => selecting ? '' : `<div class="listtools">${btn('reorder', ui.reorder ? 'check' : 'up', ui.reorder ? 'Done reordering' : 'Reorder', `aria-pressed="${ui.reorder}"`)}</div>`;
 const taskList = (list, o={}) => list.map((t,i) => taskHTML(t, {...o, first:i===0, last:i===list.length-1})).join('');
-const examLine = e => `<div class="task"><div class="grow"><span class="tag exam">EXAM</span><b>${esc(subName(e.subjectId))}</b> <span class="muted">${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</span></div>${del('exam', e.id)}</div>`;
+const examLine = e => `<div class="task examline"><div class="grow"><span class="tag exam">EXAM</span><b>${esc(subName(e.subjectId))}</b> <span class="muted">${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</span></div>${del('exam', e.id)}</div>`;
 const empty = text => `<div class="muted">${text}</div>`;
 const quickAdd = (date, projectId) => `<form class="row" data-quick data-date="${date}" data-project="${esc(projectId)}">
   <input type="text" name="title" class="grow" placeholder="Quick add a task" aria-label="Task name" autocomplete="off" enterkeyhint="done"><button class="primary">Save</button></form>
@@ -611,7 +644,7 @@ const examViews = {
   timetable(p) {
     const d = today(), mine = data.tasks.filter(t => t.projectId === p.id);
     const dates = [...new Set([...mine.map(t => t.date), ...data.exams.map(e => e.date)])].filter(Boolean).sort();
-    let h = `<h2>Study plan</h2>${btn('addTask','add','Add task',`data-date="${d}" data-project="${p.id}"`,'primary wide')}`;
+    let h = `<h2>Study plan</h2>${btn('addTask','add','Add task',`data-date="${d}" data-project="${p.id}"`,'primary wide')}${reorderButton()}`;
     for (const date of dates) {
       if (ui.status !== 'all' && !shown(mine.filter(t => t.date === date)).length) continue;
       h += `<h2>${fmtDate(date)}${date === d ? ' · Today' : ''}</h2><div class="card day ${date<d?'past':date===d?'today':''}" data-day="${date}">${
@@ -647,7 +680,7 @@ const examViews = {
 };
 
 /* ================= screens ================= */
-const ui = {status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', search:''};
+const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', search:''};
 const views = {
   today() {
     const d = today(), list = tasksOn(d), exams = examsOn(d);
@@ -695,7 +728,7 @@ const views = {
     }
     h += `</div>${btn('goToday','today','Go to today','','wide')}</div>`;
     const list = tasksOn(ui.day);
-    return h + `<h2>${fmtDate(ui.day)}</h2><div class="card">${quickAdd(ui.day,'')}${
+    return h + `<h2>${fmtDate(ui.day)}</h2><div class="card">${quickAdd(ui.day,'')}${list.length > 1 ? reorderButton() : ''}${
       examsOn(ui.day).map(examLine).join('') + taskList(shown(list), {edit:true, move:true}) || none('Nothing planned.')}</div>`;
   },
 
@@ -730,7 +763,7 @@ const views = {
       ${btn('editProject','edit','Edit',idAttr(p.id))}${btn('archive','archive',p.archived?'Unarchive':'Archive',idAttr(p.id))}</div>`;
     if (p.target) h += `<div class="muted">Target date: ${fmtDate(p.target)}</div>`;
     if (p.kind === 'exam') return h + seg('examTab', ui.examTab, [['timetable','Timetable'],['countdown','Exams & routine'],['subjects','Subjects']]) + (ui.examTab === 'timetable' ? filterBar() : '') + examViews[ui.examTab](p);
-    h += filterBar();
+    h += btn('newTask','add','Add task',idAttr(p.id),'primary wide') + filterBar();
     const mine = data.tasks.filter(t => t.projectId === p.id);
     const open = mine.filter(t => !t.done).sort((a,b) => (a.date||'9999').localeCompare(b.date||'9999'));
     const done = mine.filter(t => t.done);
@@ -823,12 +856,13 @@ function memoList() {
 let route = {tab:'today', view:'', id:''};
 function go(next) {
   history.replaceState({...route, scroll:scrollY}, '');
+  ui.reorder = false;
   route = {view:'', id:'', ...next};
   stopSelecting();
   history.pushState(route, '');
   render(); scrollTo(0,0);
 }
-addEventListener('popstate', ev => { if (!canSave) return; $('#dlg').close(); $('#ask').close(); stopSelecting(); route = ev.state || {tab:'today', view:'', id:''}; render(); scrollTo(0, route.scroll || 0); });
+addEventListener('popstate', ev => { if (!canSave) return; $('#dlg2').close(); $('#dlg').close(); $('#ask').close(); stopSelecting(); route = ev.state || {tab:'today', view:'', id:''}; render(); scrollTo(0, route.scroll || 0); });
 
 const appName = () => !data.title || data.title === 'My Planner' ? 'My Day' : data.title;
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
@@ -849,12 +883,16 @@ function render() {
   $('#nav').innerHTML = TABS.map(([id,label]) => `<button data-tab="${id}" ${id===route.tab?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('');
   document.body.classList.toggle('detail', route.view === 'task');
   drawSelection();
+  /* The + button: main screens and inside a project. */
+  const fab = (!route.view || route.view === 'project') && !selecting;
+  $('#fab').hidden = !fab;
+  $('#fab').innerHTML = icon('add');
+  document.body.classList.toggle('has-fab', fab);
 }
 
 /* ================= forms ================= */
 /* onSave reads the form and returns an error message to keep the dialog open. */
-function openForm(title, body, onSave, okLabel='Save') {
-  const dlg = $('#dlg');
+function openForm(title, body, onSave, okLabel='Save', dlg=$('#dlg')) {
   dlg.innerHTML = `<form><h3>${esc(title)}</h3>${body}
     <p class="err" role="alert"></p>
     <div class="row" style="margin-top:16px"><button type="button" class="grow" data-cancel>Cancel</button><button class="primary grow">${okLabel}</button></div></form>`;
@@ -945,7 +983,8 @@ function taskForm(task, date, projectId) {
   fill(); showExam();
 }
 
-function projectForm(p) {
+/* after: called with a newly made project; dlg lets it sit on top of another form. */
+function projectForm(p, after, dlg) {
   const x = p ?? {name:'', icon:'projects', color:COLORS[1], target:''};
   const radios = (name, list, value, inner) => `<div class="swatches">${list.map(v => `<label><input type="radio" name="${name}" value="${v}" ${v===value?'checked':''} aria-label="${v}"><span ${inner(v)}</span></label>`).join('')}</div>`;
   openForm(p ? 'Edit project' : 'New project', `
@@ -957,9 +996,52 @@ function projectForm(p) {
     const name = f.name.value.trim();
     if (!name) return 'Enter a name';
     const v = {name, icon:f.icon.value, color:f.color.value, target:f.target.value};
-    if (p) Object.assign(p, v); else data.projects.push(clean.projects({id:uid(), ...v}));
-  });
+    if (p) return void Object.assign(p, v);
+    const made = clean.projects({id:uid(), ...v});
+    data.projects.push(made);
+    after?.(made);
+  }, 'Save', dlg);
 }
+
+/* The + button's short task form. */
+function newTaskForm(projectId = '') {
+  const day = route.tab === 'calendar' && !route.view ? (ui.calMode === 'someday' ? '' : ui.day) : today();
+  const NEW = '+new';
+  const projects = data.projects.filter(p => !p.archived || p.id === projectId);
+  const form = openForm('New task', `
+    ${field('Task name','title','','text','autocomplete="off"')}
+    ${select('Project','project',projectId,[['','No project'], ...projects.map(p => [p.id, p.name]), [NEW,'+ Create new project']])}
+    ${field('Date (empty = Someday)','date',day,'date')}
+    ${field('Time','slot','','text','list="slots2" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
+    <datalist id="slots2">${['Morning','Afternoon','Evening'].map(x => `<option value="${x}">`).join('')}</datalist>
+    ${select('Priority','priority','',[['','None'],['low','Low'],['med','Medium'],['high','High']])}
+    ${area('Notes','note','')}`,
+  f => {
+    const title = f.title.value.trim();
+    if (!title) return 'Write a task name';
+    if (f.project.value === NEW) return 'Choose a project';
+    place(newTask({title, projectId:f.project.value, date:f.date.value, slot:f.slot.value.trim(), priority:f.priority.value, note:f.note.value.trim()}));
+    ui.status = 'all';
+    toast('Task added');
+  });
+  const picker = form.elements.project;
+  let chosen = picker.value;
+  picker.onchange = () => {
+    if (picker.value !== NEW) return chosen = picker.value;
+    /* The task form stays open underneath, so nothing typed is lost. */
+    picker.value = chosen;
+    projectForm(null, made => {
+      picker.add(new Option(made.name, made.id), picker.options[picker.options.length - 1]);
+      picker.value = chosen = made.id;
+    }, $('#dlg2'));
+  };
+}
+$('#fab').onclick = async () => {
+  const project = route.view === 'project' ? route.id : '';
+  const choice = await ask('Add new', 'What would you like to add?', [['task','New Task'], ['project','New Project']]);
+  if (choice === 'task') newTaskForm(project);
+  if (choice === 'project') projectForm(null, made => go({tab:'projects', view:'project', id:made.id}));
+};
 
 function habitForm(x) {
   openForm(x ? 'Edit habit' : 'Add habit',
@@ -1269,7 +1351,7 @@ function drawSelection() {
     ${trash ? '<button data-bar="restore">Restore</button>' : ''}<button class="danger" data-bar="delete">Delete</button></div>`;
 }
 function pick(ref) { picked.has(ref) ? picked.delete(ref) : picked.add(ref); render(); }
-$('#selectbtn').onclick = () => { selecting = true; picked.clear(); hideUndo(); render(); };
+$('#selectbtn').onclick = () => { ui.reorder = false; selecting = true; picked.clear(); hideUndo(); render(); };
 
 /* ================= backup ================= */
 function download(text, name) {
@@ -1333,11 +1415,13 @@ const actions = {
   up: el => moveTask(el, -1),
   down: el => moveTask(el, 1),
 
+  newTask: el => newTaskForm(el.dataset.id),
   addProject: () => projectForm(),
   editProject: el => projectForm(byId('projects', el)),
   archive: el => { const p = byId('projects', el); p.archived = !p.archived; commit(); toast(p.archived ? 'Archived. Find it under Projects.' : 'Unarchived'); },
   addHabit: () => habitForm(),
   editHabit: el => habitForm(byId('habits', el)),
+  reorder: () => { ui.reorder = !ui.reorder; render(); },
   history: el => { openHistory.has(el.dataset.id) ? openHistory.delete(el.dataset.id) : openHistory.add(el.dataset.id); render(); },
   habitDay: el => { toggleHabit(byId('habits', el), el.dataset.v); commit(); },
 
