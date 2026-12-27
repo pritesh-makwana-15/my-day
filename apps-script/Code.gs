@@ -4,7 +4,8 @@
  * Google sign-in happens once; the app then gets a 7-day session from this script.
  */
 const CLIENT_ID = '870887006025-vrlifh3fi0tc4lae19pt9h80c9p3t3g9.apps.googleusercontent.com';
-const ALLOWED_EMAILS = []; // empty = any Google account (each sees only its own rows)
+// Only these Gmail addresses may sync. Empty = nobody.
+const ALLOWED_EMAILS = []; // e.g. ['name@gmail.com']
 
 const TAB = 'items';
 const HEADERS = ['user', 'collection', 'id', 'rev', 'deleted', 'json', 'savedAt', 'updated'];
@@ -56,8 +57,13 @@ function verify(token) {
   if (t.iss !== 'accounts.google.com' && t.iss !== 'https://accounts.google.com') throw new Error('wrong issuer');
   if (!(Number(t.exp) * 1000 > Date.now())) throw new Error('login expired');
   if (String(t.email_verified) !== 'true' || !t.sub) throw new Error('email not verified');
-  if (ALLOWED_EMAILS.length && ALLOWED_EMAILS.indexOf(t.email) < 0) throw new Error('account not allowed');
-  return 'u' + t.sub; // the user id comes from Google, never from the app
+  if (!allowed(t.email)) throw new Error('account not allowed');
+  return { user: 'u' + t.sub, email: t.email }; // both come from Google, never from the app
+}
+
+function allowed(email) {
+  const e = String(email || '').toLowerCase();
+  return ALLOWED_EMAILS.some(function (a) { return String(a).toLowerCase() === e; });
 }
 
 /*
@@ -68,7 +74,7 @@ function hash(token) {
   return 's_' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
 }
 
-function login(user) {
+function login(who) {
   const store = PropertiesService.getScriptProperties();
   const all = store.getProperties();
   Object.keys(all).forEach(function (k) { // tidy away expired sessions
@@ -76,7 +82,7 @@ function login(user) {
   });
   const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); // random
   const exp = Date.now() + SESSION_DAYS * 86400000;
-  store.setProperty(hash(token), JSON.stringify({ user: user, exp: exp }));
+  store.setProperty(hash(token), JSON.stringify({ user: who.user, email: who.email, exp: exp }));
   return { ok: true, session: token, exp: exp };
 }
 
@@ -92,6 +98,7 @@ function session(token) {
     store.deleteProperty(key);
     throw new Error('login expired');
   }
+  if (!allowed(s.email)) throw new Error('account not allowed'); // checked on every request
   return s.user;
 }
 

@@ -1,18 +1,39 @@
 {
   "app": "my-day-import",
-  "version": 1,
+  "version": 3,
   "projects": [
-    { "name": "Fitness", "target": "2027-03-31" }
+    {
+      "name": "Fitness",
+      "color": "#15803d",
+      "target": "2027-03-31",
+      "tabs": [
+        {
+          "name": "Workouts",
+          "items": [
+            { "name": "Leg day", "subtasks": ["Squats", "Lunges", "Stretch"] },
+            { "name": "Half marathon", "date": "2027-02-14", "from": "07:00", "to": "10:00", "priority": "high", "countdown": true }
+          ]
+        }
+      ]
+    }
   ],
   "tasks": [
     {
       "title": "Morning run",
       "project": "Fitness",
+      "tab": "Workouts",
       "date": "2027-01-10",
       "from": "06:30",
       "to": "07:15",
       "priority": "medium",
+      "repeat": "weekly",
       "subtasks": ["Warm up", "Run 3 km", "Stretch"]
+    },
+    {
+      "title": "Buy new shoes",
+      "project": "Fitness",
+      "item": "Half marathon",
+      "date": "2027-01-12"
     },
     {
       "title": "Project trip",

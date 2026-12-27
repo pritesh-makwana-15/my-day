@@ -42,8 +42,39 @@ window.Sync = (() => {
     out.set('settings|main', canon({name: d.name, title: d.title, theme: d.theme}));
     return out;
   }
+  /* Rows written by an older app (subjects, exams, routine, task types) are converted on the way in. */
+  const OLD_LISTS = ['subjects', 'exams', 'routine'];
+  function converted(items) {
+    const isOld = it => !it.deleted && (OLD_LISTS.includes(it.collection) || (it.collection === 'tasks' && (it.data.type !== undefined || it.data.subjectId)));
+    if (!items.some(isOld)) return items;
+    const live = c => items.filter(it => !it.deleted && it.collection === c).map(it => ({...it.data, id: it.id}));
+    const coming = live('projects'), have = new Set(coming.map(p => p.id));
+    const up = upgrade({app: 'exam-tracker', version: 2, projects: [...coming, ...data.projects.filter(p => !have.has(p.id))],
+      subjects: live('subjects'), tasks: live('tasks'), exams: live('exams'), routine: live('routine')});
+    const made = new Map(up.tasks.map(t => [t.id, t])), seen = new Set();
+    const out = items.map(it => {
+      if (it.deleted) return it;
+      if (it.collection === 'tasks') { seen.add(it.id); return {...it, data: made.get(it.id)}; }
+      return it;
+    });
+    for (const it of items) if (it.collection === 'tasks') seen.add(it.id);
+    for (const t of up.tasks) {
+      if (seen.has(t.id)) continue;
+      const mine = data.tasks.find(x => x.id === t.id);
+      if (!mine) out.push({collection: 'tasks', id: t.id, data: t});
+      else for (const s of t.subtasks ?? []) if (!mine.subtasks.some(x => x.id === s.id)) mine.subtasks.push(clean.tasks({subtasks: [s]}).subtasks[0]);
+    }
+    /* a project that gained a tab (or was needed) */
+    for (const p of up.projects) {
+      const old = out.find(it => it.collection === 'projects' && it.id === p.id && !it.deleted);
+      if (old) old.data = p;
+      else if ((p.tabs?.length ?? 0) !== (project(p.id)?.tabs?.length ?? 0) || !project(p.id)) out.push({collection: 'projects', id: p.id, data: p});
+    }
+    return out;
+  }
   /* Puts changes from the Sheet into the app data. */
   function apply(items) {
+    items = converted(items);
     const orders = [];
     for (const it of items) {
       if (it.collection === 'settings') {
@@ -61,7 +92,6 @@ window.Sync = (() => {
       const item = clean[it.collection]({...it.data, id: it.id});
       if (i >= 0) list[i] = item; else list.push(item);
     }
-    convertItems(data);                       // items from an older app become tasks
     for (const o of orders) {
       const name = o.id.slice(6);
       if (!LISTS.includes(name) || !Array.isArray(o.data.ids)) continue;
@@ -69,20 +99,29 @@ window.Sync = (() => {
       data[name].sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
     }
   }
-  /* Notes what changed since the last look. This is the offline queue. */
+  /* Notes what changed since the last look. This is the offline queue.
+     Right after the upgrade, converted items are stamped only just newer than what they came from,
+     so a later edit made on another device is never overwritten. */
   function diff() {
-    const now = flatten(data), time = Date.now();
-    let changed = false;
+    const now = flatten(data), time = Date.now(), upgrading = state.v !== VERSION;
+    let changed = upgrading;
     for (const [key, j] of now) {
       const old = state.items[key];
-      /* A converted item is sent as very old, so a copy already in the account wins. */
-      if (!old || old.d || old.j !== j) { state.items[key] = {j, u: !old && key.startsWith('tasks|ti_') ? 1 : time, p: 1}; changed = true; }
+      if (!old || old.d || old.j !== j) {
+        /* a converted item is sent as very old, so a copy already in the account wins */
+        const u = !old && /^tasks\|t[ier]_/.test(key) ? 1 : upgrading && old && !old.d ? old.u + 1 : time;
+        state.items[key] = {j, u, p: 1};
+        changed = true;
+      }
     }
     for (const [key, old] of Object.entries(state.items)) {
-      if (!now.has(key) && !old.d) { state.items[key] = {j: '{}', u: time, p: 1, d: 1}; changed = true; }
+      if (!now.has(key) && !old.d) { state.items[key] = {j: '{}', u: upgrading && GONE.test(key) ? old.u + 1 : time, p: 1, d: 1}; changed = true; }
     }
+    state.v = VERSION;
     return changed;
   }
+  /* rows the upgrade itself removes */
+  const GONE = /^(subjects|exams|routine)\||^settings\|order_(subjects|exams|routine)$/;
   const waiting = () => state ? Object.values(state.items).filter(x => x.p).length : 0;
 
   /* Empty, or only the starter data nobody has touched. */
@@ -93,7 +132,7 @@ window.Sync = (() => {
     return LISTS.every(k => JSON.stringify(d[k]) === JSON.stringify(start[k]));
   }
   const blank = () => normalize({app: 'exam-tracker', version: VERSION, title: 'My Day', theme: data.theme,
-    projects: [], subjects: [], tasks: [], exams: [], routine: [], habits: [], memos: []});
+    projects: [], tasks: [], habits: [], memos: []});
 
   /* ---------- Google sign-in ---------- */
   /* "token" (a Google token) is only used while the Sheet still runs the old script. */
@@ -144,8 +183,9 @@ window.Sync = (() => {
           data = normalize(JSON.parse(stash.data));
           state = stash.state;
           await save();
+          for (const [key, value] of Object.entries(stash.copies ?? {})) await put(key, value);
           await removeKey('stash-' + who.sub);
-        } else state = {user: {sub: who.sub, email: who.email}, linked: false, since: 0, items: {}};
+        } else state = {user: {sub: who.sub, email: who.email}, linked: false, since: 0, items: {}, v: VERSION};
       }
       error = '';
       try {
@@ -154,7 +194,7 @@ window.Sync = (() => {
         state.token = out.session ? '' : token;       // old script: no sessions yet
         state.exp = out.session ? out.exp : who.exp * 1000;
       } catch (e) {
-        error = 'sign in: ' + (e?.message || 'unknown error');
+        error = /not allowed/.test(e?.message) ? 'this Gmail is not allowed to sync' : 'sign in: ' + (e?.message || 'unknown error');
       }
       await writeState();
     });
@@ -178,7 +218,7 @@ window.Sync = (() => {
     try {
       return await call({...body, ...(state.session ? {session: state.session} : {idToken: state.token})});
     } catch (e) {
-      if (/login/.test(e?.message)) { state.session = state.token = ''; state.exp = 0; await writeState(); }
+      if (/login|not allowed/.test(e?.message)) { state.session = state.token = ''; state.exp = 0; await writeState(); }
       throw e;
     }
   }
@@ -205,9 +245,9 @@ window.Sync = (() => {
         return !t;
       });
     };
-    const projects = new Map(), items = new Map(), units = new Map();
-    match('projects', p => p.kind + '|' + low(p.name), (x, t) => projects.set(x.id, t.id));
-    for (const x of [...data.subjects, ...data.tasks]) if (projects.has(x.projectId)) x.projectId = projects.get(x.projectId);
+    const projects = new Map();
+    match('projects', p => low(p.name), (x, t) => projects.set(x.id, t.id));
+    for (const x of data.tasks) if (projects.has(x.projectId)) x.projectId = projects.get(x.projectId);
     /* Tabs made on this phone are added to the account's copy of the project. */
     const tabs = new Map();
     for (const p of data.projects) {
@@ -218,24 +258,15 @@ window.Sync = (() => {
         else if (same.id !== tab.id) tabs.set(tab.id, same.id);
       }
     }
-    for (const x of [...data.subjects, ...data.tasks]) if (tabs.has(x.tabId)) x.tabId = tabs.get(x.tabId);
-    match('subjects', s => (s.projectId ?? '') + '|' + (s.tabId ?? '') + '|' + low(s.name), (x, t) => {
-      items.set(x.id, t.id);
-      for (const u of x.units) {
-        const same = t.units.find(v => low(v.name) === low(u.name));
-        if (same) units.set(u.id, same.id);
-        else patches.push(['subjects', t.id, s => s.units.push(u)]);
-      }
-    });
-    for (const x of [...data.tasks, ...data.exams]) if (items.has(x.subjectId)) x.subjectId = items.get(x.subjectId);
-    for (const t of data.tasks) t.unitIds = t.unitIds.map(id => units.get(id) ?? id);
+    for (const x of data.tasks) if (tabs.has(x.tabId)) x.tabId = tabs.get(x.tabId);
     match('tasks', taskMark, (x, t) => {                  // never lose a tick
       for (const c of data.tasks) if (c.parentId === x.id) c.parentId = t.id;
       if (x.done && !t.done) patches.push(['tasks', t.id, y => { y.done = true; delete y.wip; if (x.doneAt) y.doneAt = x.doneAt; }]);
       else if (x.wip && !t.done && !t.wip) patches.push(['tasks', t.id, y => { y.wip = true; }]);
+      const ticked = new Set(x.subtasks.filter(s => s.done).map(s => low(s.text)));
+      if (t.subtasks.some(s => !s.done && ticked.has(low(s.text))))
+        patches.push(['tasks', t.id, y => { for (const s of y.subtasks) if (ticked.has(low(s.text))) s.done = true; }]);
     });
-    match('exams', e => [e.subjectId, e.date, e.start].join('|'));
-    match('routine', r => low(r.time) + '|' + low(r.text));
     return patches;
   }
 
@@ -250,6 +281,7 @@ window.Sync = (() => {
       const yes = LISTS.every(k => !data[k].length) || await ask('Upload to your account?', 'Your Sheet is empty for ' + state.user.email + '.\nUpload from this phone:\n' + summary(data), [['yes', 'Upload']]);
       if (!yes) return false;
       state.items = {};
+      state.v = VERSION;
       diff();
     } else {
       let mode = 'download';
@@ -277,19 +309,22 @@ window.Sync = (() => {
       }
       state.items = {};
       const mine = flatten(data);
+      /* an account written by an older version: send the converted form up */
+      const old = cloud.items.some(it => !it.deleted && OLD_LISTS.includes(it.collection));
       for (const it of cloud.items) {
         const key = it.collection + '|' + it.id;
-        state.items[key] = it.deleted ? {j: '{}', u: it.updated, d: 1} : {j: mine.get(key) ?? JSON.stringify(it.data), u: it.updated};
+        state.items[key] = it.deleted ? {j: '{}', u: it.updated, d: 1} : {j: (old ? canon(it.data) : mine.get(key)) ?? JSON.stringify(it.data), u: it.updated};
       }
+      state.v = old ? 0 : VERSION;
       if (mode === 'combine') {
         /* keep the account's order, with this phone's own items after it */
         for (const [key, j] of mine) {
-          const old = state.items[key];
-          if (!old || old.d) state.items[key] = {j, u: Date.now(), p: 1};
+          const was = state.items[key];
+          if (!was || was.d) state.items[key] = {j, u: /^tasks\|t[ier]_/.test(key) ? 1 : Date.now(), p: 1};
           else if (key.startsWith('settings|order_') || merged.has(key)) state.items[key] = {j, u: Date.now(), p: 1};
         }
       } else diff();                                 // nothing from this phone is pending
-      if (mode === 'download') for (const x of Object.values(state.items)) delete x.p;
+      if (mode === 'download' && !old) for (const x of Object.values(state.items)) delete x.p;
       await save();
     }
     state.linked = state.owned = true;
@@ -302,7 +337,7 @@ window.Sync = (() => {
   /* Send what is waiting, then take what is new. */
   async function exchange(byUser) {
     diff();
-    const deletes = Object.values(state.items).filter(x => x.p && x.d).length;
+    const deletes = Object.entries(state.items).filter(([k, x]) => x.p && x.d && !GONE.test(k)).length;
     const known = Object.keys(state.items).length;
     if (deletes > 20 && deletes > known / 3 && !state.allowDeletes) {
       if (!byUser || busy()) throw new Error(plural(deletes, 'delete') + ' waiting. Tap Sync now to confirm.');
@@ -481,6 +516,11 @@ window.Sync = (() => {
       ${state?.session && !need ? btn('signOutAll', 'signout', 'Sign out from all devices', '', 'wide danger') : ''}</div>`;
   }
 
+  const allKeys = () => new Promise((res, rej) => {
+    const rq = db.transaction(STORE).objectStore(STORE).getAllKeys();
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
   /* Puts this account's data away (kept in this browser) and forgets the sign-in. */
   async function hide(always) {
     if (state.linked) diff();
@@ -488,7 +528,11 @@ window.Sync = (() => {
     state.session = state.token = '';
     state.exp = 0;
     if (always || state.owned || state.linked) {
-      await put('stash-' + sub, {data: JSON.stringify(data), state});
+      /* safety copies go with their owner, so the next user cannot find them */
+      const copies = {};
+      for (const key of await allKeys()) if (/^(before-tabs|before-general|damaged-)/.test(key)) copies[key] = await get(key);
+      await put('stash-' + sub, {data: JSON.stringify(data), state, copies});
+      for (const key of Object.keys(copies)) await removeKey(key);
       data = blank();
       previous = null;
       await removeKey('previous');

@@ -30,3 +30,7 @@ desktop.ini
 # personal files
 exam-tasks.json
 my-day-private/
+
+# never published
+exam-tasks*.json
+APP-REPORT.md
