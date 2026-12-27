@@ -14,3 +14,4 @@
 - v2.0.0 (2026-12-27): General to-do app. No special Exams project; subjects, units, exams and routine become tabs, items, subtasks and tasks. "Show countdown" on any task. Only allowed Gmails can sync (needs a new Apps Script version). Fixes: delete button on countdown, item links lost on edit, tasks ending at midnight, import of done tasks, safety copies on sign out.
 - v2.1.0 (2026-12-27): 30 more project icons (41 in all) in groups with search; the project's icon now shows on task cards, calendar legend, Progress and task details.
 - v2.2.0 (2026-12-27): Optional icon for each task and tab item, with search and "No icon"; kept in sync, backup, restore and import.
+- v2.3.0 (2026-12-27): Task and project icons sit in a soft box of the project colour (grey without a project); other icons unchanged. On very narrow phones the task buttons move below the name.

@@ -105,7 +105,6 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .count{text-align:right;font-weight:700;color:var(--accent);white-space:nowrap}
 .day.past{opacity:.8}
 .day.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.badge{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:var(--onbadge);flex:none}
 .link{cursor:pointer}
 .seg{display:flex;gap:6px;margin:0 0 12px}
 .seg button{flex:1;min-width:0;padding:6px 4px;font-size:.85rem}
@@ -135,13 +134,20 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .iconpick{max-height:min(240px,34vh);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;padding:6px;margin-top:6px}
 .iconpick [data-group]+[data-group]{margin-top:8px}
 .iconpick [hidden]{display:none}
-.ic.ticon{width:16px;height:16px;vertical-align:-3px;margin-right:5px}
+.ibox{display:inline-flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--pc,var(--muted)) 15%,transparent)}
+.ibox .ic{color:color-mix(in srgb,var(--pc,var(--muted)) 55%,var(--text))}
+.ibox.task{width:32px;height:32px;border-radius:9px}
+.ibox.task .ic{width:18px;height:18px}
+.ibox.proj{width:44px;height:44px;border-radius:12px}
+.ibox.proj .ic{width:24px;height:24px}
+.ibox.mini{width:18px;height:18px;border-radius:5px;vertical-align:-4px}
+.ibox.mini .ic{width:12px;height:12px}
+.swatches .ibox{border:0}
 .iconrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .iconrow button{display:flex;align-items:center;gap:6px}
-.swatches button{display:flex;align-items:center;justify-content:center;width:42px;height:42px;min-width:42px;padding:0;border-radius:10px}
+.swatches button{display:flex;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;background:none;border-radius:12px}
 .swatches button[hidden]{display:none}
 .swatches button[aria-pressed=true]{outline:3px solid var(--text);outline-offset:-3px}
-.ic.picon{width:14px;height:14px;vertical-align:-2px;color:color-mix(in srgb,var(--pc) 75%,var(--text))}
 .swatches{display:flex;flex-wrap:wrap;gap:6px}
 .swatches label{margin:0;position:relative}
 .swatches input{position:absolute;opacity:0;width:1px;height:1px}
@@ -182,8 +188,10 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 /* one task card for every list: checkbox, details, three icon buttons */
 .task.tcard{flex-direction:column;align-items:stretch;gap:0;padding:6px 0}
 .trow{display:flex;align-items:center;gap:8px;min-width:0}
-.trow>.link{flex:1;min-width:0;min-height:40px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
-.tbtns{display:flex;align-items:center;gap:2px;flex:none}
+.trow{flex-wrap:wrap}
+.task.vc{align-items:center;gap:8px}
+.trow>.link{flex:1 1 110px;min-width:0;min-height:40px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
+.tbtns{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}
 .tbtns button,.tbtns button.del{width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border:0;border-radius:10px;background:none;align-self:center}
 .tbtns button .ic,.tcard .subrow .del .ic,.cdrow>.del .ic{width:18px;height:18px}
 .tbtns button.tbtn{color:var(--muted)}
@@ -199,7 +207,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .tcard .subrow .sub{min-height:40px;overflow-wrap:anywhere}
 .tcard input[type=checkbox],.tcard .sub input[type=checkbox]{width:20px;height:20px}
 .listtools{display:flex;justify-content:flex-end}
-@media (max-width:360px){main{padding-left:8px;padding-right:8px}.card{padding-left:8px;padding-right:8px}.trow{gap:6px}header{padding-left:8px;padding-right:8px}}
+@media (max-width:360px){main{padding-left:8px;padding-right:8px}.card{padding-left:8px;padding-right:8px}header{padding-left:8px;padding-right:8px}}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0 0}
 .facts dt{color:var(--muted);font-size:.85rem}
 .facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
@@ -445,7 +453,9 @@ const daysUntil = s => Math.round((parseDate(s) - parseDate(today())) / 864e5);
 const plural = (n, w) => `${n} ${w}${n===1?'':'s'}`;
 const btn = (act, ic, text, attrs='', cls='ghost') => `<button class="${cls}" data-act="${act}" ${attrs}>${ic ? icon(ic) : ''}${text}</button>`;
 const idAttr = id => `data-id="${esc(id)}"`;
-const projectMark = p => p ? `<svg class="ic picon" style="--pc:${p.color}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[p.icon]}</svg>` : '<i class="pdot" style="--pc:var(--muted)"></i>';
+/* The one boxed icon, only for task and project icons. color: null takes the surrounding tint. */
+const iconBox = (key, color, size) => `<span class="ibox ${size}"${color === null ? '' : ` style="--pc:${color || 'var(--muted)'}"`}>${icon(key)}</span>`;
+const projectMark = (p, size='mini') => p ? iconBox(p.icon, p.color, size) : '<i class="pdot" style="--pc:var(--muted)"></i>';
 const bar = (p, color) => `<div class="bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"><i style="transform:scaleX(${p.pct/100})${color ? ';background:'+color : ''}"></i></div>`;
 const ratio = (done, total) => ({done, total, pct: total ? Math.round(done*100/total) : 0});
 
@@ -850,7 +860,7 @@ function tabReport(p) {
     if (!tab.id && !list.length && ids.size) return '';
     const items = ui.reportTab === tab.id ? list.map(t => {
       const n = t.subtasks.filter(s => s.done).length;
-      return `<div class="prow tabitem ${t.priority ? 'prio-' + t.priority : ''}"><span class="grow">${titleHTML(t)}</span><span class="muted">${t.subtasks.length ? n + '/' + t.subtasks.length + ' · ' : ''}${STATUS[statusOf(t)]}</span></div>${
+      return `<div class="prow tabitem ${t.priority ? 'prio-' + t.priority : ''}">${taskBox(t)}<span class="grow">${esc(taskTitle(t))}</span><span class="muted">${t.subtasks.length ? n + '/' + t.subtasks.length + ' · ' : ''}${STATUS[statusOf(t)]}</span></div>${
         t.subtasks.length ? `<span class="chips">${t.subtasks.map(s => `<span class="chip ${s.done ? 'done' : 'todo'}">${s.done ? icon('check') : ''}${esc(s.text)}</span>`).join('')}</span>` : ''}`;
     }).join('') || empty('No tasks.') : '';
     return `<button type="button" class="pbar" data-act="reportTab" ${idAttr(tab.id)} aria-expanded="${ui.reportTab === tab.id}"><span class="prow"><span class="grow">${esc(tab.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, p.color)}</button>${items}`;
@@ -882,7 +892,7 @@ function report(only) {
   }
   const rows = groups.map(g => {
     const q = ratio(g.tasks.filter(t => t.done).length, g.tasks.length);
-    const body = `<span class="prow"><span class="grow">${projectMark(project(g.id))} ${esc(g.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, g.id ? g.color : '')}`;
+    const body = `<span class="prow">${projectMark(project(g.id), 'proj')}<span class="grow">${esc(g.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, g.id ? g.color : '')}`;
     return g.id ? `<button type="button" class="pbar" data-act="projectReport" ${idAttr(g.id)}>${body}</button>` : `<div class="pbar">${body}</div>`;
   }).join('');
   const words = [list.length ? `You completed <b>${done} of ${plural(list.length,'task')}</b> ${when}.` : `No tasks ${when}.`,
@@ -998,7 +1008,7 @@ function taskHTML(t, o={}) {
   const line = who || meta ? `<div class="muted cardtime tmeta">${who}${meta ? `<span class="mtext">${owner ? '· ' : ''}${esc(meta)}</span>` : ''}</div>` : '';
   return `<div ${t.priority ? `title="${{low:'Low', med:'Medium', high:'High'}[t.priority]} priority"` : ''} class="task tcard ${t.priority ? 'prio-' + t.priority : ''} ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
     <div class="trow"><input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
-      <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${titleHTML(t)}${t.wip ? '<span class="tag wip">WIP</span>' : ''}</div>${line}</div>
+      ${taskBox(t)}<div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${t.wip ? '<span class="tag wip">WIP</span>' : ''}</div>${line}</div>
       <div class="tbtns">${taskButtons(t, o)}</div></div></div>`;
 }
 /* WIP, Edit, Delete; or the arrows while reordering; or the tick box while selecting. */
@@ -1023,7 +1033,7 @@ function projectCard(p, header) {
   const q = projectProgress(p);
   const left = p.target ? (d => d < 0 ? 'Target passed' : d === 0 ? 'Target today' : plural(d,'day') + ' left')(daysUntil(p.target)) : '';
   return `<div class="card link" data-act="openProject" ${idAttr(p.id)}><div class="row">
-    <span class="badge" style="background:${p.color}">${icon(p.icon)}</span>
+    ${projectMark(p, 'proj')}
     <div class="grow"><b>${esc(p.name)}</b><div class="muted">${q.done}/${q.total} ${q.unit}${left ? ' · '+left : ''}${p.archived ? ' · Archived' : ''}</div></div>
     <span class="count">${q.pct}%</span>${header && selecting ? '' : del('project', p.id)}</div>${bar(q, p.color)}</div>`;
 }
@@ -1051,8 +1061,8 @@ const views = {
     if (backupDue()) h += `<div class="card banner"><b>${data.lastBackup ? 'Your last backup is over a day old' : 'You have not backed up yet'}</b>
       ${btn('backup','export','Backup to phone','','wide')}</div>`;
     const soonest = countdowns();
-    if (soonest.length) h += `<h2>Countdown</h2><div class="card">${soonest.map(t => `<div class="task cdrow" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}>
-      <div class="grow"><b>${titleHTML(t)}</b><div class="muted">${esc([shortDay(t.date), timeText(t)].filter(Boolean).join(' · '))}</div></div><div class="count">${countStatus(t).text}</div></div>`).join('')}</div>`;
+    if (soonest.length) h += `<h2>Countdown</h2><div class="card">${soonest.map(t => `<div class="task vc cdrow" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}>
+      ${taskBox(t)}<div class="grow"><b>${esc(taskTitle(t))}</b><div class="muted">${esc([shortDay(t.date), timeText(t)].filter(Boolean).join(' · '))}</div></div><div class="count">${countStatus(t).text}</div></div>`).join('')}</div>`;
     h += `<h2>Today's tasks (${list.filter(t=>t.done).length}/${list.length} done)</h2><div class="card">${quickAdd(d,'')}${
       taskList(rest(list)) || none(list.length ? 'All of today\'s tasks are in progress.' : 'Nothing planned for today.')}</div>`;
     const due = data.habits.filter(x => x.freq === 'daily' || !doneNow(x) || x.log.includes(d));
@@ -1108,7 +1118,7 @@ const views = {
       ...(t.parentId && find('tasks', t.parentId) ? [['Item', taskTitle(find('tasks', t.parentId))]] : []),
       ['Countdown', t.countdown ? (t.date && !t.done ? countStatus(t).text : 'On') : 'Off']];
     const big = (act, ic, label, extra='') => `<button type="button" data-act="${act}" ${idAttr(t.id)} ${extra}>${icon(ic)}${label}</button>`;
-    return `<h2>Task details</h2><div class="card"><div class="title" style="font-size:1.25rem">${titleHTML(t)} ${status === 'wip' ? '<span class="tag wip">WIP</span>' : ''}</div>
+    return `<h2>Task details</h2><div class="card"><div class="row">${taskBox(t)}<div class="title grow" style="font-size:1.25rem">${esc(taskTitle(t))} ${status === 'wip' ? '<span class="tag wip">WIP</span>' : ''}</div></div>
       <dl class="facts">${facts.map(([k,v]) => `<dt>${k}</dt><dd>${k === 'Project' && project(t.projectId) ? projectMark(project(t.projectId)) + ' ' : ''}${esc(v)}</dd>`).join('')}</dl></div>
       <h2>Notes</h2><div class="card pre">${t.note ? esc(t.note) : empty('No notes.')}</div>
       <h2>Subtasks</h2><div class="card">${t.subtasks.map(x => `<div class="subrow"><label class="sub ${x.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.text)}</span></label>${del('subtask', t.id, x.id)}</div>`).join('') || empty('No subtasks.')}</div>
@@ -1145,7 +1155,7 @@ const views = {
   report() {
     const p = project(route.id);
     if (!p) return empty('This project no longer exists.');
-    return `<div class="row">${btn('goBack','back','Back','','')}<b class="grow">${projectMark(p)} ${esc(p.name)}</b>${btn('showProject','projects','Open project',idAttr(p.id),'primary')}</div><h2></h2>` + report(p);
+    return `<div class="row">${btn('goBack','back','Back','','')}${projectMark(p, 'proj')}<b class="grow">${esc(p.name)}</b>${btn('showProject','projects','Open project',idAttr(p.id),'primary')}</div><h2></h2>` + report(p);
   },
 
   progress() {
@@ -1202,7 +1212,7 @@ const views = {
   },
 
   trash() {
-    const items = data.trash.map(x => `<div class="card"><div class="row"><div class="grow"><b>${x.kind === 'Task' ? taskMarkIcon(x.add.tasks?.[0]) : ''}${esc(x.label)}</b><div class="muted">${esc(x.kind)} · deleted ${x.at ? fmtWhen(x.at) : ''}</div></div>${del('trash', x.id)}</div>
+    const items = data.trash.map(x => `<div class="card"><div class="row">${x.kind === 'Task' ? taskBox(x.add.tasks?.[0]) : x.kind === 'Project' ? projectMark(x.add.projects?.[0], 'proj') : ''}<div class="grow"><b>${esc(x.label)}</b><div class="muted">${esc(x.kind)} · deleted ${x.at ? fmtWhen(x.at) : ''}</div></div>${del('trash', x.id)}</div>
       ${selecting ? '' : `<div class="actions">${btn('restoreItem','reset','Restore',idAttr(x.id))}</div>`}</div>`).join('');
     return `<h2>Trash</h2>${items || empty('Trash is empty.')}${data.trash.length && !selecting ? btn('emptyTrash','delete','Empty Trash','','wide danger') : ''}`
   }
@@ -1399,7 +1409,7 @@ function taskForm(task, date, projectId, opts={}) {
       ${field('Slot (optional)','slot',t.slot,'text','list="slots" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
       <datalist id="slots">${['Morning','Afternoon','Evening','Night'].map(s=>`<option value="${s}">`).join('')}</datalist></div>
     <div class="checks iconrow"><label><input type="checkbox" name="countdown" ${t.countdown ? 'checked' : ''}>Show countdown</label>
-      <input type="hidden" name="icon" value="${t.icon ?? ''}"><button type="button" data-pickicon>${iconButton(t.icon)}</button></div>
+      <input type="hidden" name="icon" value="${t.icon ?? ''}"><button type="button" data-pickicon>${iconButton(t.icon, project(t.projectId)?.color)}</button></div>
     <div data-parentbox><label for="m_parent">Item (optional)</label><select id="m_parent" name="parent"></select></div>
     <details ${more ? 'open' : ''}><summary>More options</summary>
     <label>Priority</label><input type="hidden" name="priority" value="${t.priority}">
@@ -1474,10 +1484,12 @@ function taskForm(task, date, projectId, opts={}) {
       labels();
     } else if (tab) { el.tab.value = tab.dataset.tabId; show(''); }
   });
-  q('[data-pickicon]').onclick = () => chooseIcon(el.icon.value, key => {
+  const tint = () => project(el.project.value)?.color;
+  q('[data-pickicon]').onclick = () => chooseIcon(el.icon.value, tint(), key => {
     el.icon.value = key;
-    q('[data-pickicon]').innerHTML = iconButton(key);
+    q('[data-pickicon]').innerHTML = iconButton(key, tint());
   });
+  el.project.addEventListener('change', () => q('[data-pickicon]').innerHTML = iconButton(el.icon.value, tint()));
   form.addEventListener('input', labels);
   form.addEventListener('change', labels);
   let chosen = el.project.value;
@@ -1500,7 +1512,7 @@ function taskForm(task, date, projectId, opts={}) {
 
 /* The grouped icon list, used by projects and tasks. item() draws one choice. */
 const iconName = key => key === 'today' ? 'home' : key;
-const iconPicker = (item, tag) => `<div class="iconpick" role="group" aria-label="Icons">${ICON_GROUPS.map(([group, list]) => `<div data-group="${group}"><div class="muted">${group}</div><div class="swatches">${list.map(([key, words='']) =>
+const iconPicker = (item, tag, color) => `<div class="iconpick" role="group" aria-label="Icons" style="--pc:${color || 'var(--muted)'}">${ICON_GROUPS.map(([group, list]) => `<div data-group="${group}"><div class="muted">${group}</div><div class="swatches">${list.map(([key, words='']) =>
   `<${tag} ${tag === 'button' ? `type="button" data-icon="${key}" aria-label="${iconName(key)}"` : ''} data-find="${key} ${words} ${group.toLowerCase()}" title="${iconName(key)}">${item(key)}</${tag}>`).join('')}</div></div>`).join('')}
   <div class="muted" data-noicon hidden>No icon found.</div></div>`;
 function wireIconPicker(scope, chosen) {
@@ -1517,10 +1529,10 @@ function wireIconPicker(scope, chosen) {
   if (chosen) picker.scrollTop = chosen.getBoundingClientRect().top - picker.getBoundingClientRect().top - 40;
 }
 /* A task's optional icon, chosen on top of the open task form. */
-function chooseIcon(current, done) {
+function chooseIcon(current, color, done) {
   const dlg = $('#dlg2');
   dlg.innerHTML = `<h3>Task icon</h3><label for="m_iconfind">Search</label><input type="search" id="m_iconfind" placeholder="Search icons" autocomplete="off" enterkeyhint="search">
-    ${iconPicker(key => icon(key), 'button')}
+    ${iconPicker(key => iconBox(key, null, 'proj'), 'button', color)}
     <div class="row formfoot"><button type="button" class="grow" data-cancel>Cancel</button><button type="button" class="grow" data-icon="">No icon</button></div>`;
   dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
   for (const b of dlg.querySelectorAll('[data-icon]')) {
@@ -1530,9 +1542,8 @@ function chooseIcon(current, done) {
   dlg.showModal();
   wireIconPicker(dlg, current && dlg.querySelector(`[data-icon="${current}"]`));
 }
-const taskMarkIcon = t => t?.icon ? `<svg class="ic ticon" viewBox="0 0 24 24" aria-hidden="true">${PATHS[t.icon]}</svg>` : '';
-const titleHTML = t => taskMarkIcon(t) + esc(taskTitle(t));
-const iconButton = key => (key ? icon(key) : icon('add')) + 'Icon';
+const taskBox = t => t?.icon ? iconBox(t.icon, project(t.projectId)?.color, 'task') : '';
+const iconButton = (key, color) => (key ? iconBox(key, color, 'task') : icon('add')) + 'Icon';
 
 /* after: called with a newly made project; dlg lets it sit on top of another form. */
 function projectForm(p, after, dlg) {
@@ -1544,7 +1555,7 @@ function projectForm(p, after, dlg) {
     <button type="button" class="del" data-tabdrop aria-label="Remove tab">${icon('delete')}</button></div>`;
   const form = openForm(p ? 'Edit project' : 'New project', `
     ${field('Name','name',x.name,'text','autocomplete="off" placeholder="College, Coding, Fitness …"')}
-    <label for="m_iconfind">Icon</label><input type="search" id="m_iconfind" placeholder="Search icons" autocomplete="off" enterkeyhint="search">${iconPicker(key => `<input type="radio" name="icon" value="${key}" ${key === x.icon ? 'checked' : ''} aria-label="${iconName(key)}"><span>${icon(key)}</span>`, 'label')}
+    <label for="m_iconfind">Icon</label><input type="search" id="m_iconfind" placeholder="Search icons" autocomplete="off" enterkeyhint="search">${iconPicker(key => `<input type="radio" name="icon" value="${key}" ${key === x.icon ? 'checked' : ''} aria-label="${iconName(key)}">${iconBox(key, null, 'proj')}`, 'label', x.color)}
     <label>Color</label>${radios('color', COLORS, x.color, v => `style="background:${v}">`)}
     ${field('Target date (optional)','target',x.target,'date')}
     <label>Tabs (optional)</label>
@@ -1571,6 +1582,7 @@ function projectForm(p, after, dlg) {
   }, 'Save', dlg);
   const rows = form.querySelector('[data-tabrows]'), input = form.elements.newtab;
   wireIconPicker(form, form.querySelector('.iconpick input:checked')?.parentElement);
+  form.addEventListener('change', ev => { if (ev.target.name === 'color') form.querySelector('.iconpick').style.setProperty('--pc', ev.target.value); });
   const addTab = () => {
     if (!input.value.trim()) return input.focus();
     rows.insertAdjacentHTML('beforeend', tabRow({id:uid(), name:input.value.trim()}));
@@ -2052,7 +2064,7 @@ async function chooseImport(file) {
   const dlg = $('#dlg');
   dlg.innerHTML = `<h3>Import tasks</h3><p><b>${counts.join(', ')}</b>${skipped ? `, ${skipped} already there (skipped)` : ''}</p>
     ${projects.length ? `<p class="muted">New projects: ${projects.map(p => esc(p.name)).join(', ')}</p>` : ''}
-    <div class="preview">${tasks.map(t => `<div class="task"><div class="grow"><b>${titleHTML(t)}</b><div class="muted">${esc([
+    <div class="preview">${tasks.map(t => `<div class="task vc">${taskBox(t)}<div class="grow"><b>${esc(taskTitle(t))}</b><div class="muted">${esc([
       projName.get(t.projectId) ?? 'No project', t.date ? shortDay(t.date) + (t.endDate ? '–' + shortDay(t.endDate) : '') : 'No date', timeText(t),
       {low:'Low',med:'Medium',high:'High'}[t.priority], t.subtasks.length ? plural(t.subtasks.length,'subtask') : '', t.countdown ? 'countdown' : ''].filter(Boolean).join(' · '))}</div></div></div>`).join('') || empty('No new tasks.')}</div>
     <div class="row" style="margin-top:12px"><button type="button" class="grow" data-cancel>Cancel</button>

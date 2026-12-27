@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: **v2.2.0**, a general to-do app. No project is special.
+Status: **v2.3.0**, a general to-do app. No project is special.
 
 ## 1. Screens
 
