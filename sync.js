@@ -171,6 +171,45 @@ window.Sync = (() => {
     document.querySelector('#ask').open || !!document.activeElement?.matches('input[type=text],input[type=search],textarea,select') ||
     !!document.querySelector('[data-quick] input')?.value;
 
+  /* Before "Combine": the same thing made twice (imported on one device, restored on another)
+     is kept once, under the account's id. Returns what to add to the account's copies. */
+  function dedupe(cloud) {
+    const live = cloud.filter(it => !it.deleted && LISTS.includes(it.collection));
+    const ids = new Set(live.map(it => it.collection + '|' + it.id));
+    const theirs = list => live.filter(it => it.collection === list).map(it => clean[list]({...it.data, id: it.id}));
+    const low = s => s.trim().toLowerCase(), patches = [];
+    /* Pairs this phone's extra items with the account's, one to one, and removes them here. */
+    const match = (list, keyOf, found) => {
+      const free = new Map();
+      for (const t of theirs(list)) if (!data[list].some(x => x.id === t.id)) free.set(keyOf(t), [...free.get(keyOf(t)) ?? [], t]);
+      data[list] = data[list].filter(x => {
+        const t = !ids.has(list + '|' + x.id) && free.get(keyOf(x))?.shift();
+        if (t) found?.(x, t);
+        return !t;
+      });
+    };
+    const projects = new Map(), items = new Map(), units = new Map();
+    match('projects', p => p.kind + '|' + low(p.name), (x, t) => projects.set(x.id, t.id));
+    for (const x of [...data.subjects, ...data.tasks]) if (projects.has(x.projectId)) x.projectId = projects.get(x.projectId);
+    match('subjects', s => (s.projectId ?? '') + '|' + low(s.name), (x, t) => {
+      items.set(x.id, t.id);
+      for (const u of x.units) {
+        const same = t.units.find(v => low(v.name) === low(u.name));
+        if (same) units.set(u.id, same.id);
+        else patches.push(['subjects', t.id, s => s.units.push(u)]);
+      }
+    });
+    for (const x of [...data.tasks, ...data.exams]) if (items.has(x.subjectId)) x.subjectId = items.get(x.subjectId);
+    for (const t of data.tasks) t.unitIds = t.unitIds.map(id => units.get(id) ?? id);
+    match('tasks', taskMark, (x, t) => {                  // never lose a tick
+      if (x.done && !t.done) patches.push(['tasks', t.id, y => { y.done = true; delete y.wip; if (x.doneAt) y.doneAt = x.doneAt; }]);
+      else if (x.wip && !t.done && !t.wip) patches.push(['tasks', t.id, y => { y.wip = true; }]);
+    });
+    match('exams', e => [e.subjectId, e.date, e.start].join('|'));
+    match('routine', r => low(r.time) + '|' + low(r.text));
+    return patches;
+  }
+
   /* First time on this browser: always download before anything is uploaded. */
   async function link(byUser) {
     if (state.paused && !byUser) return false;
@@ -201,7 +240,12 @@ window.Sync = (() => {
       }
       /* After a restore or undo, what was just brought back wins over an older "deleted" mark. */
       const back = state.paused && mode === 'combine' ? flatten(data) : null;
+      const patches = mode === 'combine' ? dedupe(cloud.items) : [], merged = new Set();
       apply(cloud.items.filter(it => !(it.deleted && back?.has(it.collection + '|' + it.id))));
+      for (const [list, id, change] of patches) {
+        const x = data[list].find(x => x.id === id);
+        if (x) { change(x); merged.add(list + '|' + id); }
+      }
       state.items = {};
       const mine = flatten(data);
       for (const it of cloud.items) {
@@ -213,7 +257,7 @@ window.Sync = (() => {
         for (const [key, j] of mine) {
           const old = state.items[key];
           if (!old || old.d) state.items[key] = {j, u: Date.now(), p: 1};
-          else if (key.startsWith('settings|order_')) state.items[key] = {j, u: Date.now(), p: 1};
+          else if (key.startsWith('settings|order_') || merged.has(key)) state.items[key] = {j, u: Date.now(), p: 1};
         }
       } else diff();                                 // nothing from this phone is pending
       if (mode === 'download') for (const x of Object.values(state.items)) delete x.p;

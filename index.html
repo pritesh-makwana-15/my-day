@@ -349,8 +349,13 @@ const clean = {
     icon: PROJECT_ICONS.includes(p.icon) ? p.icon : 'projects',
     color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : COLORS[0],
     target: isDate(p.target) ? p.target : '', archived: p.archived === true}),
-  subjects: s => ({id:str(s.id)||uid(), name:str(s.name,'Subject'),
-    units: objs(s.units).map(u => ({id:str(u.id)||uid(), name:str(u.name,'Unit')}))}),
+  /* A project's items. Exam subjects have no projectId; items of other projects do. */
+  subjects: s => {
+    const out = {id:str(s.id)||uid(), name:str(s.name,'Subject'),
+      units: objs(s.units).map(u => ({id:str(u.id)||uid(), name:str(u.name,'Unit')}))};
+    if (str(s.projectId)) out.projectId = s.projectId;
+    return out;
+  },
   tasks: t => {
     const out = {id:str(t.id)||uid(), date: isDate(t.date) ? t.date : '', slot:str(t.slot), subjectId:str(t.subjectId),
       unitIds: Array.isArray(t.unitIds) ? t.unitIds.filter(x => typeof x === 'string') : [],
@@ -572,6 +577,8 @@ const subject = id => data.subjects.find(s => s.id === id);
 const subName = id => subject(id)?.name ?? '';
 const project = id => data.projects.find(p => p.id === id);
 const examProj = () => data.projects.find(p => p.kind === 'exam');
+const examItems = () => data.subjects.filter(s => !s.projectId);
+const itemsOf = id => { const p = project(id); return !p ? [] : p.kind === 'exam' ? examItems() : data.subjects.filter(s => s.projectId === p.id); };
 const examsActive = () => examProj() && !examProj().archived;
 const liveTasks = () => data.tasks.filter(t => !project(t.projectId)?.archived);
 const lastDay = t => t.endDate || t.date;
@@ -604,9 +611,10 @@ const shortUnit = n => n.replace(/^Unit\s+(\d+)$/i, 'U$1');
 const unitLabels = t => (subject(t.subjectId)?.units ?? []).filter(u => t.unitIds.includes(u.id)).map(u => shortUnit(u.name)).join(', ');
 const taskTitle = t => t.title || [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ') || t.note || (t.type === 'rest' ? 'Rest' : 'Task');
 
-/* A unit is done when it has study tasks and all of them are ticked. Revision never counts. */
-function unitState(unitId) {
-  const list = data.tasks.filter(t => t.type === 'study' && t.unitIds.includes(unitId));
+/* A unit is done when it has study tasks and all of them are ticked. Revision never counts.
+   Sub-items of other projects count every task (type ''). */
+function unitState(unitId, type='study') {
+  const list = data.tasks.filter(t => (!type || t.type === type) && t.unitIds.includes(unitId));
   if (!list.length) return 'none';
   return list.every(t => t.done) ? 'done' : 'todo';
 }
@@ -615,7 +623,7 @@ function progress(subjects) {
   return ratio(units.filter(u => unitState(u.id) === 'done').length, units.length);
 }
 function projectProgress(p) {
-  if (p.kind === 'exam') return {...progress(data.subjects), unit:'units'};
+  if (p.kind === 'exam') return {...progress(examItems()), unit:'units'};
   const list = data.tasks.filter(t => t.projectId === p.id && t.type !== 'rest');
   return {...ratio(list.filter(t => t.done).length, list.length), unit:'tasks'};
 }
@@ -665,37 +673,59 @@ function dayChart(days, counts) {
     return `<div class="day1" title="${fmtDate(d)}: ${counts[i]}"><b>${counts[i] || ''}</b><i style="height:${counts[i] * 80 / max}px"></i><span>${label}</span></div>`;
   }).join('')}</div>`;
 }
-function report() {
-  const period = ui.period, list = periodTasks(period), now = today();
+function report(only) {
+  const period = ui.period, now = today();
+  const scope = l => only ? l.filter(t => t.projectId === only.id) : l;
+  const list = scope(periodTasks(period));
   const done = list.filter(t => t.done).length, wip = list.filter(t => !t.done && t.wip).length, todo = list.length - done - wip;
   const span = period === 'all' ? 30 : +period;
   const days = Array.from({length:span}, (_,i) => addDays(now, i + 1 - span));
-  const finished = liveTasks().filter(t => t.type !== 'rest' && t.done && t.doneAt);
+  const finished = scope(liveTasks()).filter(t => t.type !== 'rest' && t.done && t.doneAt);
   const counts = days.map(d => finished.filter(t => t.doneAt === d).length);
   const undated = list.filter(t => t.done && !t.doneAt).length;
-  const overdue = liveTasks().filter(t => t.type !== 'rest' && !t.done && t.date && lastDay(t) < now);
+  const overdue = scope(liveTasks()).filter(t => t.type !== 'rest' && !t.done && t.date && lastDay(t) < now);
   const when = {'1':'today', '7':'in the last 7 days', '30':'in the last 30 days', all:'so far'}[period];
   const top = Math.max(...counts), best = days[counts.lastIndexOf(top)];
+
+  /* the bars at the bottom: projects, or this project's items */
+  let groups;
+  if (only) {
+    groups = itemsOf(only.id).map(x => ({name:x.name, color:only.color, item:x, tasks:list.filter(t => t.subjectId === x.id)}));
+    const ids = new Set(groups.map(g => g.item.id)), loose = list.filter(t => !ids.has(t.subjectId));
+    if (loose.length && groups.length) groups.push({name:'No item', color:'var(--muted)', tasks:loose});
+  } else {
+    groups = data.projects.filter(p => !p.archived).map(p => ({id:p.id, name:p.name, color:p.color, tasks:list.filter(t => t.projectId === p.id)}));
+    const loose = list.filter(t => !project(t.projectId));
+    if (loose.length) groups.push({id:'', name:'No project', color:'var(--muted)', tasks:loose});
+    groups = groups.filter(g => g.tasks.length || (g.id && itemsOf(g.id).length));
+  }
+  const rows = groups.map(g => {
+    const q = ratio(g.tasks.filter(t => t.done).length, g.tasks.length);
+    let parts = '';
+    if (g.item?.units.length) {
+      const type = only.kind === 'exam' ? 'study' : '';
+      const states = g.item.units.map(u => ({u, st:unitState(u.id, type)}));
+      parts = `<span class="muted">${states.filter(x => x.st === 'done').length} of ${states.length} ${only.kind === 'exam' ? 'units' : 'sub-items'} done</span>
+        <span class="chips">${states.map(x => `<span class="chip ${x.st}">${x.st === 'done' ? icon('check') : ''}${esc(x.u.name)}</span>`).join('')}</span>`;
+    }
+    const body = `<span class="prow"><span class="grow"><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, g.id || g.item ? g.color : '')}${parts}`;
+    return g.id ? `<button type="button" class="pbar" data-act="projectReport" ${idAttr(g.id)}>${body}</button>` : `<div class="pbar">${body}</div>`;
+  }).join('');
+  const left = only ? groups.filter(g => g.item).map(g => [g.name, g.tasks.filter(t => !t.done).length]).sort((a,b) => b[1] - a[1])[0] : null;
   const words = [list.length ? `You completed <b>${done} of ${plural(list.length,'task')}</b> ${when}.` : `No tasks ${when}.`,
     overdue.length ? `<b>${plural(overdue.length,'task')}</b> ${overdue.length === 1 ? 'is' : 'are'} overdue: ${overdue.slice(0,3).map(t => esc(taskTitle(t))).join(', ')}${overdue.length > 3 ? ' and more' : ''}.` : 'Nothing is overdue.',
+    left?.[1] ? `Most work left: <b>${esc(left[0])}</b> (${plural(left[1],'task')}).` : '',
     top > 0 ? `Your best day was <b>${fmtDate(best)}</b> with ${plural(top,'task')} finished.` : ''];
+
   const card = (label, n) => `<div class="card stat"><div class="big">${n}</div><div class="muted">${label}</div></div>`;
-  const groups = data.projects.filter(p => !p.archived).map(p => ({id:p.id, name:p.name, color:p.color, tasks:list.filter(t => t.projectId === p.id)}));
-  const loose = list.filter(t => !project(t.projectId));
-  if (loose.length) groups.push({id:'', name:'No project', color:'var(--muted)', tasks:loose});
-  const rows = groups.filter(g => g.tasks.length).map(g => {
-    const q = ratio(g.tasks.filter(t => t.done).length, g.tasks.length);
-    const body = `<span class="prow"><span class="grow"><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, g.id ? g.color : '')}`;
-    return g.id ? `<button type="button" class="pbar" data-act="showProject" ${idAttr(g.id)}>${body}</button>` : `<div class="pbar">${body}</div>`;
-  }).join('');
+  const bottom = `<h2>${only ? 'Items' : 'Projects'}</h2><div class="card">${rows || empty(only ? 'No items in this project yet. Add them with Open project.' : 'No project tasks in this period.')}</div>`;
   let h = `<div class="period">${seg('period', period, PERIODS)}</div>`;
-  if (!data.tasks.length) return h + `<div class="card">${empty('No tasks yet. Add your first task with the + button, and your report appears here.')}</div>`;
+  if (!scope(data.tasks).length) return h + `<div class="card">${empty(only ? 'No tasks in this project yet.' : 'No tasks yet. Add your first task with the + button, and your report appears here.')}</div>` + (rows ? bottom : '');
   h += `<div class="stats">${card('Total', list.length)}${card('Done', done)}${card('WIP', wip)}${card('Pending', todo)}</div>
     <div class="card report">${words.filter(Boolean).map(w => `<p>${w}</p>`).join('')}</div>
     <h2>Status</h2><div class="card">${list.length ? donut([{label:'Done', n:done, color:'var(--ok)'}, {label:'WIP', n:wip, color:'var(--warn)'}, {label:'To Do', n:todo, color:'var(--accent)'}], list.length) : empty('Nothing to show for this period.')}</div>
-    <h2>Completed per day${period === 'all' ? ' (last 30 days)' : ''}</h2><div class="card">${top > 0 ? dayChart(days, counts) : empty('No completion dates here yet. They are recorded from now on, when you tick a task.')}${undated ? `<div class="muted">${plural(undated,'finished task')} without a completion date ${undated === 1 ? 'is' : 'are'} not in this chart.</div>` : ''}</div>
-    <h2>Projects</h2><div class="card">${rows || empty('No project tasks in this period.')}</div>`;
-  return h;
+    <h2>Completed per day${period === 'all' ? ' (last 30 days)' : ''}</h2><div class="card">${top > 0 ? dayChart(days, counts) : empty('No completion dates here yet. They are recorded from now on, when you tick a task.')}${undated ? `<div class="muted">${plural(undated,'finished task')} without a completion date ${undated === 1 ? 'is' : 'are'} not in this chart.</div>` : ''}</div>`;
+  return h + bottom;
 }
 
 /* ================= ordering and repeating ================= */
@@ -818,16 +848,17 @@ function projectCard(p, header) {
     <span class="count">${q.pct}%</span>${header && selecting ? '' : del('project', p.id)}</div>${bar(q, p.color)}</div>`;
 }
 
-function subjectCards(edit) {
+function subjectCards(list, exam) {
+  const unit = exam ? 'unit' : 'sub-item';
   let h = '';
-  for (const s of data.subjects) {
-    const q = progress([s]);
+  for (const s of list) {
+    const tasks = data.tasks.filter(t => t.subjectId === s.id);
+    const q = exam ? progress([s]) : ratio(tasks.filter(t => t.done).length, tasks.length);
     h += `<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b><span class="muted">${q.done}/${q.total} · ${q.pct}%</span>${del('subject', s.id)}</div>${bar(q)}
-      <div class="chips">${s.units.map(u => { const st = unitState(u.id); return `<span class="chip ${st} ${edit?'':'has-del'}">${st==='done'?icon('check'):''}${esc(u.name)}${edit ? '' : del('unit', s.id, u.id)}</span>`; }).join('')}</div>`;
-    if (edit) h += `<div class="actions">${btn('renSubject','edit','Rename subject',idAttr(s.id))}</div>
+      <div class="chips">${s.units.map(u => { const st = unitState(u.id, exam ? 'study' : ''); return `<span class="chip ${st}">${st==='done'?icon('check'):''}${esc(u.name)}</span>`; }).join('')}</div>
+      <div class="actions">${btn('renSubject','edit',exam ? 'Rename subject' : 'Rename item',idAttr(s.id))}</div>
       ${s.units.map(u => `<div class="task"><div class="grow">${esc(u.name)}</div>${btn('renUnit','edit','Rename',`${idAttr(u.id)} data-sub="${esc(s.id)}"`)}${del('unit', s.id, u.id)}</div>`).join('')}
-      ${btn('addUnit','add','Add unit',`data-sub="${esc(s.id)}"`)}`;
-    h += '</div>';
+      ${btn('addUnit','add','Add ' + unit,`data-sub="${esc(s.id)}"`)}</div>`;
   }
   return h;
 }
@@ -867,14 +898,14 @@ const examViews = {
     });
     return h + btn('addRoutine','add','Add routine step') + '</div>';
   },
-  subjects() {
-    return `<h2>Subjects and units</h2>${subjectCards(true)}${btn('addSubject','add','Add subject','','primary wide')}
+  subjects(p) {
+    return `<h2>Subjects and units</h2>${subjectCards(examItems(), true)}${btn('addSubject','add','Add subject',idAttr(p.id),'primary wide')}
       <div class="muted">A unit is done when all its study tasks are ticked. A dashed unit has no study task yet.</div>`;
   }
 };
 
 /* ================= screens ================= */
-const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', search:'', period:'7'};
+const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', projTab:'tasks', search:'', period:'7'};
 const views = {
   today() {
     const d = today(), list = tasksOn(d), exams = examsOn(d);
@@ -888,7 +919,7 @@ const views = {
       ${btn('backup','export','Backup to phone','','wide')}</div>`;
     const next = examsActive() && sortedExams().find(e => !examStatus(e).over);
     if (next) {
-      const p = progress(data.subjects);
+      const p = progress(examItems());
       h += `<div class="card link" data-act="openProject" ${idAttr(examProj().id)}><div class="row"><div class="grow"><div class="big">${p.pct}% <span class="muted" style="font-size:1rem">units</span></div><div class="muted">${p.done} of ${p.total} units studied</div></div>
         <div class="count">${esc(subName(next.subjectId))} exam<br>${examStatus(next).text}</div>${del('exam', next.id)}</div>${bar(p)}</div>`;
     }
@@ -957,6 +988,8 @@ const views = {
       ${btn('editProject','edit','Edit',idAttr(p.id))}${btn('archive','archive',p.archived?'Unarchive':'Archive',idAttr(p.id))}</div>`;
     if (p.target) h += `<div class="muted">Target date: ${fmtDate(p.target)}</div>`;
     if (p.kind === 'exam') return h + seg('examTab', ui.examTab, [['timetable','Timetable'],['countdown','Exams & routine'],['subjects','Subjects']]) + (ui.examTab === 'timetable' ? filterBar() : '') + examViews[ui.examTab](p);
+    h += seg('projTab', ui.projTab, [['tasks','Tasks'],['items','Items']]);
+    if (ui.projTab === 'items') return h + `<h2>Items</h2>${subjectCards(itemsOf(p.id), false) || `<div class="card">${empty('No items yet. For example Food or Water.')}</div>`}${btn('addSubject','add','Add item',idAttr(p.id),'primary wide')}`;
     h += btn('newTask','add','Add task',idAttr(p.id),'primary wide') + filterBar();
     const mine = data.tasks.filter(t => t.projectId === p.id);
     const open = mine.filter(t => !t.done).sort((a,b) => (a.date||'9999').localeCompare(b.date||'9999'));
@@ -964,6 +997,12 @@ const views = {
     h += `<h2>Open tasks (${open.length})</h2><div class="card">${quickAdd('',p.id)}${taskList(shown(open), {edit:true, showDate:true, hideProject:true}) || none('No open tasks.')}</div>`;
     if (shown(done).length) h += `<h2>Done (${done.length})</h2><div class="card">${taskList(shown(done), {edit:true, showDate:true, hideProject:true})}</div>`;
     return h;
+  },
+
+  report() {
+    const p = project(route.id);
+    if (!p) return empty('This project no longer exists.');
+    return `<div class="row">${btn('goBack','back','Back','','')}<b class="grow">${esc(p.name)}</b>${btn('showProject','projects','Open project',idAttr(p.id),'primary')}</div><h2></h2>` + report(p);
   },
 
   progress() {
@@ -1093,7 +1132,7 @@ function applyChrome() {
 /* Effects only decorate what was already drawn and saved; nothing waits for them. */
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let lastScreen = '', popTarget = '';
-const screenKey = () => [route.tab, route.view, route.id, ui.examTab, ui.calMode, ui.status, ui.month, ui.day].join('|');
+const screenKey = () => [route.tab, route.view, route.id, ui.examTab, ui.projTab, ui.calMode, ui.status, ui.month, ui.day].join('|');
 function snapshot() {
   return {rows: new Map([...$('#main').querySelectorAll('.tcard')].map(el => [el.dataset.tid, {el, box: el.getBoundingClientRect()}])),
     bars: [...$('#main').querySelectorAll('.bar i')].map(el => el.style.transform)};
@@ -1195,21 +1234,46 @@ function trashRemoved(field, ownerId, removed) {
 }
 const newTask = over => clean.tasks({id:uid(), type:'task', ...over});
 
+/* Item and sub-item pickers: only what the chosen project has, hidden when it has none. */
+const itemFields = () => `<div data-itembox><label for="m_subject">Item</label><select id="m_subject" name="subject"></select></div>
+  <div data-unitbox><label>Sub-items</label><div class="checks"></div></div>`;
+function wireItems(form, subjectId, unitIds) {
+  const box = form.querySelector('[data-itembox]'), sel = form.elements.subject, sub = form.querySelector('[data-unitbox]');
+  const units = () => {
+    const list = subject(sel.value)?.units ?? [];
+    sub.hidden = !list.length;
+    sub.querySelector('.checks').innerHTML = list.map(u => `<label><input type="checkbox" name="unit" value="${esc(u.id)}" ${unitIds.includes(u.id)?'checked':''}>${esc(u.name)}</label>`).join('');
+  };
+  const items = () => {
+    const p = project(form.elements.project.value), list = p ? itemsOf(p.id) : [], keep = sel.value || subjectId;
+    box.hidden = !list.length;
+    box.querySelector('label').textContent = p?.kind === 'exam' ? 'Subject' : 'Item';
+    sub.querySelector('label').textContent = p?.kind === 'exam' ? 'Units' : 'Sub-items';
+    sel.innerHTML = [['','— none —'], ...list.map(x => [x.id, x.name])].map(([v,l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+    sel.value = list.some(x => x.id === keep) ? keep : '';
+    units();
+  };
+  sel.onchange = units;
+  items();
+  return items;
+}
+const readItem = form => {
+  const subjectId = form.elements.subject.value;
+  return {subjectId, unitIds: subjectId ? [...form.querySelectorAll('[name=unit]:checked')].map(c => c.value) : []};
+};
+
 function taskForm(task, date, projectId) {
   const t = task ?? newTask({date: date ?? today(), projectId: projectId ?? ''});
   const isExam = id => project(id)?.kind === 'exam';
-  if (!task && isExam(t.projectId) && data.subjects.length) Object.assign(t, {type:'study', slot:'Morning', subjectId:data.subjects[0]?.id ?? ''});
+  if (!task && isExam(t.projectId) && examItems().length) Object.assign(t, {type:'study', slot:'Morning', subjectId:examItems()[0].id});
   const form = openForm(task ? 'Edit / move task' : 'Add task', `
     ${field('Task name','title',t.title,'text','autocomplete="off"')}
     ${whenFields(t)}
     ${field('Slot (optional)','slot',t.slot,'text','list="slots" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
     <datalist id="slots">${['Morning','Afternoon','Evening','6:00–9:30 AM','10 AM–1 PM','After 4 PM'].map(s=>`<option value="${s}">`).join('')}</datalist>
     ${select('Project','project',t.projectId,[['','No project'], ...data.projects.map(p => [p.id, p.name + (p.archived ? ' (archived)' : '')])])}
-    <div id="exambox">
-      ${select('Type','type',t.type,[['study','Study (counts toward progress)'],['revision','Revision'],['rest','Rest / other'],['task','Normal task']])}
-      ${select('Subject','subject',t.subjectId,[['','— none —'], ...data.subjects.map(s => [s.id, s.name])])}
-      <label>Units</label><div class="checks" id="unitbox"></div>
-    </div>
+    <div id="typebox">${select('Type','type',t.type,[['study','Study (counts toward progress)'],['revision','Revision'],['rest','Rest / other'],['task','Normal task']])}</div>
+    ${itemFields()}
     ${select('Priority','priority',t.priority,[['','None'],['low','Low'],['med','Medium'],['high','High']])}
     ${select('Repeat','repeat',t.repeat,[['','Does not repeat'],['daily','Every day'],['weekly','Every week'],['monthly','Every month']])}
     ${area('Notes','note',t.note)}
@@ -1220,9 +1284,8 @@ function taskForm(task, date, projectId) {
     if (whenError(when)) return whenError(when);
     const next = {...t, ...when, title:f.title.value.trim(), projectId:f.project.value,
       priority:f.priority.value, repeat:f.repeat.value, note:f.note.value.trim(), subtasks:readItems(form, 'subtasks', t.subtasks).items,
-      type: exam ? f.type.value : 'task', subjectId: exam ? f.subject.value : '',
-      unitIds: exam ? [...form.querySelectorAll('[name=unit]:checked')].map(c => c.value) : []};
-    if (exam && next.type === 'study' && !next.subjectId) return 'A study task needs a subject';
+      type: exam ? f.type.value : 'task', ...readItem(form)};
+    if (exam && examItems().length && next.type === 'study' && !next.subjectId) return 'A study task needs a subject';
     if (!next.title && !next.subjectId && !next.note && next.type !== 'rest') return 'Write a task name';
     if (next.repeat && !next.date) return 'A repeating task needs a date';
     if (next.repeat && next.type === 'study') return 'Study tasks cannot repeat. Change the type to Revision or Normal.';
@@ -1233,16 +1296,10 @@ function taskForm(task, date, projectId) {
     else { if (i >= 0) data.tasks.splice(i, 1); place(next); }
     trashRemoved('subs', next.id, readItems(form, 'subtasks', t.subtasks).removed);
   });
-  const fill = () => {
-    const units = subject(form.elements.subject.value)?.units ?? [];
-    form.querySelector('#unitbox').innerHTML = units.map(u =>
-      `<label><input type="checkbox" name="unit" value="${esc(u.id)}" ${t.unitIds.includes(u.id)?'checked':''}>${esc(u.name)}</label>`).join('')
-      || '<span class="muted">No units</span>';
-  };
-  const showExam = () => form.querySelector('#exambox').hidden = !isExam(form.elements.project.value);
-  form.elements.subject.onchange = fill;
-  form.elements.project.onchange = showExam;
-  fill(); showExam();
+  const items = wireItems(form, t.subjectId, t.unitIds);
+  const showType = () => form.querySelector('#typebox').hidden = !(isExam(form.elements.project.value) && examItems().length);
+  form.elements.project.onchange = () => { items(); showType(); };
+  showType();
 }
 
 /* after: called with a newly made project; dlg lets it sit on top of another form. */
@@ -1273,6 +1330,7 @@ function newTaskForm(projectId = '') {
   const form = openForm('New task', `
     ${field('Task name','title','','text','autocomplete="off"')}
     ${select('Project','project',projectId,[['','No project'], ...projects.map(p => [p.id, p.name]), [NEW,'+ Create new project']])}
+    ${itemFields()}
     ${whenFields({date:day})}
     ${field('Slot (optional)','slot','','text','list="slots2" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
     <datalist id="slots2">${['Morning','Afternoon','Evening'].map(x => `<option value="${x}">`).join('')}</datalist>
@@ -1284,19 +1342,22 @@ function newTaskForm(projectId = '') {
     if (f.project.value === NEW) return 'Choose a project';
     const when = readWhen(f);
     if (whenError(when)) return whenError(when);
-    place(newTask({title, projectId:f.project.value, ...when, priority:f.priority.value, note:f.note.value.trim()}));
+    const item = readItem(form), exam = project(f.project.value)?.kind === 'exam';
+    place(newTask({title, projectId:f.project.value, ...item, type: exam && item.subjectId ? 'study' : 'task', ...when, priority:f.priority.value, note:f.note.value.trim()}));
     ui.status = 'all';
     toast('Task added');
   });
   const picker = form.elements.project;
   let chosen = picker.value;
+  const items = wireItems(form, '', []);
   picker.onchange = () => {
-    if (picker.value !== NEW) return chosen = picker.value;
+    if (picker.value !== NEW) { chosen = picker.value; items(); return; }
     /* The task form stays open underneath, so nothing typed is lost. */
     picker.value = chosen;
     projectForm(null, made => {
       picker.add(new Option(made.name, made.id), picker.options[picker.options.length - 1]);
       picker.value = chosen = made.id;
+      items();
     }, $('#dlg2'));
   };
 }
@@ -1331,10 +1392,10 @@ function memoForm(m) {
 }
 
 function examForm(exam) {
-  if (!data.subjects.length) return toast('Add a subject first');
-  const e = exam ?? {subjectId:data.subjects[0].id, date:today(), start:'10:00', end:'13:00'};
+  if (!examItems().length) return toast('Add a subject first');
+  const e = exam ?? {subjectId:examItems()[0].id, date:today(), start:'10:00', end:'13:00'};
   openForm(exam ? 'Edit exam' : 'Add exam',
-    select('Subject','subject',e.subjectId, data.subjects.map(s => [s.id, s.name])) + field('Date','date',e.date,'date','required') +
+    select('Subject','subject',e.subjectId, examItems().map(s => [s.id, s.name])) + field('Date','date',e.date,'date','required') +
     field('Start time','start',e.start,'time') + field('End time','end',e.end,'time'),
   f => {
     if (!f.date.value) return 'Choose a date';
@@ -1427,8 +1488,11 @@ function covered(ref, set) {
   if (kind === 'subtask') return set.has('task|' + a) || covered('task|' + a, set);
   if (kind === 'check') return set.has('memo|' + a);
   if (kind === 'day') return set.has('habit|' + a);
-  if (kind === 'unit') return set.has('subject|' + a) || allExams;
-  if (kind === 'subject' || kind === 'routine') return allExams;
+  if (kind === 'unit' || kind === 'subject') {
+    const s = subject(a);
+    return (kind === 'unit' && set.has('subject|' + a)) || (!!s && !!(s.projectId ? set.has('project|' + s.projectId) : allExams));
+  }
+  if (kind === 'routine') return allExams;
   if (kind === 'exam') return allExams || set.has('subject|' + find('exams', a)?.subjectId);
   if (kind === 'task') { const t = find('tasks', a); return !!t && (set.has('project|' + t.projectId) || set.has('subject|' + t.subjectId)); }
   return false;
@@ -1491,7 +1555,8 @@ function deleteOne(ref, scope) {
   const item = find(LIST_OF[kind], a), add = {[LIST_OF[kind]]:[item]};
   if (kind === 'project') {
     add.tasks = data.tasks.filter(t => t.projectId === a);
-    if (item.kind === 'exam') Object.assign(add, {subjects:[...data.subjects], exams:[...data.exams], routine:[...data.routine]});
+    if (item.kind === 'exam') Object.assign(add, {subjects:examItems(), exams:[...data.exams], routine:[...data.routine]});
+    else add.subjects = itemsOf(a);
   }
   if (kind === 'subject') {
     add.tasks = data.tasks.filter(t => t.subjectId === a);
@@ -1509,9 +1574,9 @@ function inside(refs) {
     const [kind, a] = ref.split('|');
     if (kind === 'project') {
       const p = find('projects', a), exam = p.kind === 'exam';
-      const units = exam ? data.subjects.reduce((n,s) => n + s.units.length, 0) : 0;
-      lines.push(`${p.name}: ${plural(data.tasks.filter(t => t.projectId === a).length,'task')} and ${plural(units,'unit')} inside` +
-        (exam ? `, plus ${plural(data.subjects.length,'subject')}, ${plural(data.exams.length,'exam')} and ${plural(data.routine.length,'routine row')}` : ''));
+      const items = itemsOf(a), units = items.reduce((n,s) => n + s.units.length, 0);
+      lines.push(`${p.name}: ${plural(data.tasks.filter(t => t.projectId === a).length,'task')} and ${plural(units, exam ? 'unit' : 'sub-item')} inside` +
+        (exam ? `, plus ${plural(items.length,'subject')}, ${plural(data.exams.length,'exam')} and ${plural(data.routine.length,'routine row')}` : `, plus ${plural(items.length,'item')}`));
     }
     if (kind === 'subject') lines.push(`${subName(a)}: ${plural(data.tasks.filter(t => t.subjectId === a).length,'task')} and ${plural(subject(a).units.length,'unit')} inside, plus ${plural(data.exams.filter(e => e.subjectId === a).length,'exam')}`);
     if (kind === 'unit') {
@@ -1547,6 +1612,7 @@ async function requestDelete(refs) {
 /* Puts one Trash entry back. Returns why not, or '' when done. */
 function putBack(entry) {
   if (entry.units.some(u => !subject(u.subjectId) && !entry.add.subjects?.some(s => s.id === u.subjectId))) return 'Restore its subject first';
+  if (entry.add.subjects?.some(s => s.projectId && !project(s.projectId) && !entry.add.projects?.length)) return 'Restore its project first';
   if (entry.subs.some(c => !find('tasks', c.ownerId))) return 'Restore its task first';
   if (entry.checks.some(c => !find('memos', c.ownerId))) return 'Restore its note first';
   if (entry.days.some(d => !find('habits', d.habitId))) return 'Restore its habit first';
@@ -1642,12 +1708,12 @@ async function replaceData(next, message) {
   stopSelecting(); hideUndo();
   data = next; commit(); toast(message);
 }
-async function chooseRestore(file) {
+async function chooseRestore(file, why='') {
   let raw, next;
   try { raw = JSON.parse(await file.text()); next = normalize(raw); }
   catch { return toast('That is not a valid planner backup'); }
   const when = raw.exportedAt ? fmtWhen(raw.exportedAt) : 'date not recorded';
-  const body = `<p><b>Backup file</b> (${esc(when)})<br>${summary(next)}</p>
+  const body = (why ? `<p>${esc(why)}</p>` : '') + `<p><b>Backup file</b> (${esc(when)})<br>${summary(next)}</p>
     <p class="muted">Projects: ${next.projects.map(p => esc(p.name)).join(', ') || 'none'}</p>` + (canSave ? `<p><b>On this phone now</b><br>${summary(data)}</p>
     <p class="muted">Restoring replaces everything on this phone. You can undo it in Settings.</p>` : '');
   const dlg = $('#dlg');
@@ -1669,66 +1735,144 @@ function stableId(prefix, text) {
   for (const c of text) { const n = c.codePointAt(0); a = Math.imul(a ^ n, 16777619); b = Math.imul(b ^ n, 2246822519); }
   return prefix + (a >>> 0).toString(36) + (b >>> 0).toString(36);
 }
+/* Says when two tasks are the same one. Plan tasks without a name match by item, units, day and part of the day. */
+function taskMark(t) {
+  const r = rankOf(t), part = r < 12 ? 'am' : r < 16 ? 'noon' : r < 24 ? 'pm' : '';
+  return [t.projectId, (t.title || (t.subjectId ? '' : t.note || t.type)).trim().toLowerCase(), t.subjectId,
+    [...t.unitIds].sort(), t.date, t.title ? t.from ?? '' : part].join('|');
+}
 /* Works out what would be added. Throws a readable message if the file is wrong. */
 function planImport(raw) {
-  if (!raw || raw.app !== 'my-day-import' || !Array.isArray(raw.tasks ?? [])) throw new Error('This is not a task import file.');
-  if (!objs(raw.tasks).length && !objs(raw.projects).length) throw new Error('The file has no tasks.');
+  const LIST = ['projects','items','tasks','exams','routine'];
+  if (!raw || raw.app !== 'my-day-import' || LIST.some(k => !Array.isArray(raw[k] ?? []))) throw new Error('This is not a task import file.');
+  if (!LIST.some(k => objs(raw[k]).length)) throw new Error('The file has nothing to import.');
   const key = s => s.trim().toLowerCase(), text = v => typeof v === 'string' ? v.trim() : '';
-  const projects = [], tasks = [];
-  let skipped = 0;
+  const names = v => (Array.isArray(v) ? v : []).map(x => text(typeof x === 'string' ? x : x?.name ?? x?.text)).filter(Boolean);
+  const plan = {projects:[], subjects:[], units:[], tasks:[], exams:[], routine:[], skipped:0};
   const idFor = (list, prefix, seed) => { const id = stableId(prefix, seed); return data[list].some(x => x.id === id) ? uid() : id; };
+  const day = (v, fail) => { if (text(v) && !(isDate(v) && ymd(parseDate(v)) === v)) fail('dates must be real dates like 2027-01-15.'); return text(v); };
+  const time = (v, fail) => { if (text(v) && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) fail('times must be like 09:30 or 18:00.'); return text(v); };
+  const allProjects = () => [...data.projects, ...plan.projects];
+  const examPid = () => {
+    let p = allProjects().find(p => p.kind === 'exam');
+    if (!p) plan.projects.push(p = examProject());
+    return p.id;
+  };
   const projectFor = (name, extra={}) => {
+    if (extra.exam) return examPid();
     if (!name) return '';
-    const found = [...data.projects].sort((a,b) => a.archived - b.archived).find(p => key(p.name) === key(name)) ?? projects.find(p => key(p.name) === key(name));
+    const found = [...allProjects()].sort((a,b) => a.archived - b.archived).find(p => key(p.name) === key(name));
     if (found) return found.id;
-    const made = clean.projects({...extra, name, id:idFor('projects', 'ip', key(name))});
-    projects.push(made);
+    const made = clean.projects({target:extra.target, color:extra.color, name, id:idFor('projects', 'ip', key(name))});
+    plan.projects.push(made);
     return made.id;
   };
-  for (const p of objs(raw.projects)) projectFor(text(p.name), {target:p.target, color:p.color});
-  const mark = t => [t.projectId, key(taskTitle(t)), t.date, t.from ?? ''].join('|');
-  const have = new Set(data.tasks.map(mark));
+  /* Finds or plans an item and its sub-items; returns their ids. */
+  const itemFor = (projectId, name, subs, fail) => {
+    if (!name) return {subjectId:'', unitIds:[]};
+    if (!projectId) fail(`item "${name}" needs a project.`);
+    const exam = allProjects().find(p => p.id === projectId).kind === 'exam';
+    const owned = x => exam ? !x.projectId : x.projectId === projectId;
+    let item = [...data.subjects, ...plan.subjects].find(x => owned(x) && key(x.name) === key(name));
+    if (!item) plan.subjects.push(item = clean.subjects({id:idFor('subjects', 'is', projectId + '|' + key(name)), name, projectId: exam ? '' : projectId}));
+    const unitIds = subs.map(n => {
+      let u = [...item.units, ...plan.units.filter(x => x.subjectId === item.id).map(x => x.unit)].find(u => key(u.name) === key(n));
+      if (!u) {
+        u = {id:stableId('iu', item.id + '|' + key(n)), name:n};
+        if (plan.subjects.includes(item)) item.units.push(u); else plan.units.push({subjectId:item.id, unit:u});
+      }
+      return u.id;
+    });
+    return {subjectId:item.id, unitIds};
+  };
+  const itemsIn = (projectId, list) => objs(list).forEach(x => itemFor(projectId, text(x.name), names(x.subItems ?? x.units), why => { throw new Error('Items: ' + why); }));
+  for (const p of objs(raw.projects)) {
+    const id = projectFor(text(p.name), p);
+    itemsIn(id, (p.items ?? []).map(x => typeof x === 'string' ? {name:x} : x));
+  }
+  for (const x of objs(raw.items)) itemsIn(projectFor(text(x.project)), [x]);
+
+  const mark = taskMark, have = new Set(data.tasks.map(mark));
   objs(raw.tasks).forEach((r, i) => {
-    const title = text(r.title), where = `Task ${i + 1}${title ? ' "' + title + '"' : ''}: `;
+    const title = text(r.title), itemName = text(r.item), where = `Task ${i + 1}${title ? ' "' + title + '"' : ''}: `;
     const fail = why => { throw new Error(where + why); };
-    if (!title) fail('has no title.');
-    for (const k of ['date','endDate']) if (text(r[k]) && !(isDate(r[k]) && ymd(parseDate(r[k])) === r[k])) fail(`"${k}" must be a real date like 2027-01-15.`);
-    for (const k of ['from','to']) if (text(r[k]) && !/^([01]\d|2[0-3]):[0-5]\d$/.test(r[k])) fail(`"${k}" must be a time like 09:30 or 18:00.`);
+    if (!title && !itemName && r.type !== 'rest') fail('has no title.');
     const priority = key(text(r.priority)).replace('medium', 'med');
     if (!['','low','med','high'].includes(priority)) fail('priority must be low, medium or high.');
-    const when = {date:text(r.date), endDate:text(r.endDate) === text(r.date) ? '' : text(r.endDate), from:text(r.from), to:text(r.to), slot:text(r.slot)};
+    const date = day(r.date, fail), end = day(r.endDate, fail);
+    const when = {date, endDate: end === date ? '' : end, from:time(r.from, fail), to:time(r.to, fail), slot:text(r.slot)};
     if (whenError(when)) fail(whenError(when) + '.');
     const projectId = projectFor(text(r.project));
+    const item = itemFor(projectId, itemName, names(r.subItems ?? r.units), fail);
+    const exam = allProjects().find(p => p.id === projectId)?.kind === 'exam';
+    const type = !exam ? 'task' : ['study','revision','rest','task'].includes(r.type) ? r.type : item.subjectId ? 'revision' : 'task';
     const subtasks = (Array.isArray(r.subtasks) ? r.subtasks : []).map(s => typeof s === 'string' ? {text:s} : s ?? {}).filter(s => text(s.text));
-    const t = newTask({...when, title, projectId, priority, note:text(r.note)});
-    if (have.has(mark(t))) { skipped++; return; }
+    const t = newTask({...when, ...item, type, title, projectId, priority, note:text(r.note)});
+    if (have.has(mark(t))) { plan.skipped++; return; }
     have.add(mark(t));
     t.id = idFor('tasks', 'it', mark(t));
     t.subtasks = subtasks.map((s, n) => ({id:t.id + '_' + n, text:text(s.text), done:s.done === true}));
-    tasks.push(t);
+    plan.tasks.push(t);
   });
-  return {projects, tasks, skipped};
+  const examKey = e => [e.subjectId, e.date, e.start].join('|'), exams = new Set(data.exams.map(examKey));
+  objs(raw.exams).forEach((r, i) => {
+    const fail = why => { throw new Error(`Exam ${i + 1}: ` + why); };
+    const name = text(r.item ?? r.subject), date = day(r.date, fail);
+    if (!name || !date) fail('needs an item and a date.');
+    const e = clean.exams({subjectId:itemFor(examPid(), name, [], fail).subjectId, date, start:time(r.start, fail), end:time(r.end, fail)});
+    if (exams.has(examKey(e))) { plan.skipped++; return; }
+    exams.add(examKey(e));
+    e.id = idFor('exams', 'ie', examKey(e));
+    plan.exams.push(e);
+  });
+  const routineKey = r => key(r.time) + '|' + key(r.text), routine = new Set(data.routine.map(routineKey));
+  objs(raw.routine).forEach(r => {
+    const row = {time:text(r.time), text:text(r.text)};
+    if (!row.text) return;
+    examPid();
+    if (routine.has(routineKey(row))) { plan.skipped++; return; }
+    routine.add(routineKey(row));
+    plan.routine.push({id:idFor('routine', 'ir', routineKey(row)), ...row});
+  });
+  return plan;
 }
 async function chooseImport(file) {
   let plan;
-  try { plan = planImport(JSON.parse(await file.text())); }
+  try {
+    const raw = JSON.parse(await file.text());
+    if (raw?.app === 'exam-tracker') return chooseRestore(file, 'This is a backup file, not a task file. Import only adds tasks. You can restore the backup instead.');
+    plan = planImport(raw);
+  }
   catch (e) { return ask('Cannot import this file', e instanceof SyntaxError ? 'The file is not valid JSON.' : e.message, []); }
-  const {projects, tasks, skipped} = plan;
-  const names = new Map([...data.projects, ...projects].map(p => [p.id, p.name]));
+  const {projects, subjects, units, tasks, exams, routine, skipped} = plan;
+  const projName = new Map([...data.projects, ...projects].map(p => [p.id, p.name]));
+  const itemById = new Map([...data.subjects, ...subjects].map(s => [s.id, s]));
+  const unitName = new Map([...[...itemById.values()].flatMap(s => s.units), ...units.map(x => x.unit)].map(u => [u.id, shortUnit(u.name)]));
+  const label = t => t.title || [itemById.get(t.subjectId)?.name, t.unitIds.map(id => unitName.get(id)).join(', ')].filter(Boolean).join(' ') || t.note || 'Rest';
+  const subCount = units.length + subjects.reduce((n,s) => n + s.units.length, 0);
+  const counts = [[tasks,'new task'], [projects,'new project'], [subjects,'new item'], [exams,'exam date'], [routine,'routine step']]
+    .filter(([l], i) => l.length || !i).map(([l, w]) => plural(l.length, w));
+  if (subCount) counts.push(plural(subCount, 'new sub-item'));
+  const something = tasks.length || projects.length || subjects.length || units.length || exams.length || routine.length;
   const dlg = $('#dlg');
-  dlg.innerHTML = `<h3>Import tasks</h3><p><b>${plural(tasks.length,'new task')}</b>, ${plural(projects.length,'new project')}${skipped ? `, ${skipped} already there (skipped)` : ''}</p>
+  dlg.innerHTML = `<h3>Import tasks</h3><p><b>${counts.join(', ')}</b>${skipped ? `, ${skipped} already there (skipped)` : ''}</p>
     ${projects.length ? `<p class="muted">New projects: ${projects.map(p => esc(p.name)).join(', ')}</p>` : ''}
-    <div class="preview">${tasks.map(t => `<div class="task"><div class="grow"><b>${esc(t.title)}</b><div class="muted">${esc([
-      names.get(t.projectId) ?? 'No project', t.date ? shortDay(t.date) + (t.endDate ? '–' + shortDay(t.endDate) : '') : 'No date', timeText(t),
-      {low:'Low',med:'Medium',high:'High'}[t.priority], t.subtasks.length ? plural(t.subtasks.length,'subtask') : ''].filter(Boolean).join(' · '))}</div></div></div>`).join('') || empty('Nothing new to add.')}</div>
+    ${subjects.length ? `<p class="muted">New items: ${subjects.map(s => esc(s.name)).join(', ')}</p>` : ''}
+    <div class="preview">${tasks.map(t => `<div class="task"><div class="grow"><b>${esc(label(t))}</b><div class="muted">${esc([
+      projName.get(t.projectId) ?? 'No project', t.date ? shortDay(t.date) + (t.endDate ? '–' + shortDay(t.endDate) : '') : 'No date', timeText(t),
+      {low:'Low',med:'Medium',high:'High'}[t.priority], t.subtasks.length ? plural(t.subtasks.length,'subtask') : ''].filter(Boolean).join(' · '))}</div></div></div>`).join('') || empty('No new tasks.')}</div>
     <div class="row" style="margin-top:12px"><button type="button" class="grow" data-cancel>Cancel</button>
-    ${tasks.length || projects.length ? '<button type="button" class="primary grow" data-ok>Add</button>' : ''}</div>`;
+    ${something ? '<button type="button" class="primary grow" data-ok>Add</button>' : ''}</div>`;
   dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
   const ok = dlg.querySelector('[data-ok]');
   if (ok) ok.onclick = () => {
     dlg.close();
     data.projects.push(...projects);
+    data.subjects.push(...subjects);
+    for (const x of units) subject(x.subjectId)?.units.push(x.unit);
     tasks.forEach(place);
+    data.exams.push(...exams);
+    data.routine.push(...routine);
     commit(); toast(`Added ${plural(tasks.length,'task')}`);
   };
   dlg.showModal();
@@ -1743,8 +1887,10 @@ $('#importfile').onchange = ev => {
 const byId = (list, el) => data[list].find(x => x.id === el.dataset.id);
 const actions = {
   open: el => go({tab:'more', view:el.dataset.v}),
-  openProject: el => { ui.examTab = 'timetable'; go({tab: route.tab === 'today' ? 'projects' : route.tab, view:'project', id:el.dataset.id}); },
-  showProject: el => go({tab:'projects', view:'project', id:el.dataset.id}),
+  openProject: el => { ui.examTab = 'timetable'; ui.projTab = 'tasks'; go({tab: route.tab === 'today' ? 'projects' : route.tab, view:'project', id:el.dataset.id}); },
+  showProject: el => { ui.examTab = 'timetable'; ui.projTab = 'tasks'; go({tab:'projects', view:'project', id:el.dataset.id}); },
+  projectReport: el => go({tab:'progress', view:'report', id:el.dataset.id}),
+  goBack: () => history.back(),
   seg: el => { ui[el.dataset.name] = el.dataset.v; render(); },
   month: el => { const [y,m] = ui.month.split('-').map(Number); ui.month = ymd(new Date(y, m-1 + +el.dataset.v, 1)).slice(0,7); ui.day = ui.month + '-01'; render(); },
   pickDay: el => { ui.day = el.dataset.v; render(); },
@@ -1780,17 +1926,21 @@ const actions = {
   rUp: el => { const i = data.routine.findIndex(r => r.id === el.dataset.id); swap(data.routine, i, i-1); },
   rDown: el => { const i = data.routine.findIndex(r => r.id === el.dataset.id); swap(data.routine, i, i+1); },
 
-  addSubject: () => openForm('Add subject',
-    field('Subject name','name','','text','required autocomplete="off"') + field('Number of units','count',5,'number','min="0" max="30"'),
+  addSubject: el => {
+    const p = byId('projects', el), exam = p.kind === 'exam';
+    openForm(exam ? 'Add subject' : 'Add item', field(exam ? 'Subject name' : 'Item name','name','','text','required autocomplete="off"')
+      + (exam ? field('Number of units','count',5,'number','min="0" max="30"') : area('Sub-items (optional, one per line)','subs','')),
     f => {
       const name = f.name.value.trim();
       if (!name) return 'Enter a name';
-      const n = Math.min(30, Math.max(0, parseInt(f.count.value, 10) || 0));
-      data.subjects.push({id:uid(), name, units: Array.from({length:n}, (_,i) => ({id:uid(), name:'Unit '+(i+1)}))});
-    }),
-  renSubject: el => { const s = byId('subjects', el); nameForm('Rename subject', s.name, v => s.name = v); },
-  addUnit: el => { const s = subject(el.dataset.sub); nameForm('Add unit to '+s.name, 'Unit '+(s.units.length+1), v => s.units.push({id:uid(), name:v})); },
-  renUnit: el => { const u = subject(el.dataset.sub).units.find(u => u.id === el.dataset.id); nameForm('Rename unit', u.name, v => u.name = v); },
+      const names = exam ? Array.from({length:Math.min(30, Math.max(0, parseInt(f.count.value, 10) || 0))}, (_,i) => 'Unit ' + (i+1))
+        : f.subs.value.split('\n').map(x => x.trim()).filter(Boolean);
+      data.subjects.push(clean.subjects({id:uid(), name, projectId: exam ? '' : p.id, units:names.map(n => ({name:n}))}));
+    });
+  },
+  renSubject: el => { const s = byId('subjects', el); nameForm(s.projectId ? 'Rename item' : 'Rename subject', s.name, v => s.name = v); },
+  addUnit: el => { const s = subject(el.dataset.sub); nameForm((s.projectId ? 'Add sub-item to ' : 'Add unit to ') + s.name, s.projectId ? '' : 'Unit '+(s.units.length+1), v => s.units.push({id:uid(), name:v})); },
+  renUnit: el => { const u = subject(el.dataset.sub).units.find(u => u.id === el.dataset.id); nameForm('Rename', u.name, v => u.name = v); },
   restoreItem: el => requestRestore([el.dataset.id]),
   emptyTrash: async () => { if (await ask(`Empty Trash?`, `${plural(data.trash.length,'item')} will be deleted forever.`, [['yes','Delete']])) { data.trash = []; commit(); } },
 

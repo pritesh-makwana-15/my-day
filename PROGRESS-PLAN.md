@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.2.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.3.0).
 
 ## 1. Screens and features
 
@@ -89,6 +89,11 @@ Swiping down does not reload. A new version shows "Update available" with an Upd
 
 A new browser starts empty, with only an empty Exams project. **Settings → Delete all data** clears this device and marks every row deleted in the Sheet. Login, settings and column names stay. To get data back: restore a backup, then **Sync now → Combine**.
 
-## 9. Still to do
+## 9. Project items (v1.3.0)
 
+Every project has its own items with optional sub-items. They are stored like subjects, with a projectId, so the Sheet and script did not change. Tap a project in Progress for its report. Import accepts items, exam dates and routine.
+
+## 10. Still to do
+
+- 7-day login.
 - Android APK: after 6 January.
