@@ -135,6 +135,12 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .iconpick{max-height:min(240px,34vh);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;padding:6px;margin-top:6px}
 .iconpick [data-group]+[data-group]{margin-top:8px}
 .iconpick [hidden]{display:none}
+.ic.ticon{width:16px;height:16px;vertical-align:-3px;margin-right:5px}
+.iconrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.iconrow button{display:flex;align-items:center;gap:6px}
+.swatches button{display:flex;align-items:center;justify-content:center;width:42px;height:42px;min-width:42px;padding:0;border-radius:10px}
+.swatches button[hidden]{display:none}
+.swatches button[aria-pressed=true]{outline:3px solid var(--text);outline-offset:-3px}
 .ic.picon{width:14px;height:14px;vertical-align:-2px;color:color-mix(in srgb,var(--pc) 75%,var(--text))}
 .swatches{display:flex;flex-wrap:wrap;gap:6px}
 .swatches label{margin:0;position:relative}
@@ -471,6 +477,7 @@ const clean = {
     if (t.wip === true && !out.done) out.wip = true;
     if (out.done && isDate(t.doneAt)) out.doneAt = t.doneAt;
     if (t.countdown === true) out.countdown = true;
+    if (PROJECT_ICONS.includes(t.icon)) out.icon = t.icon;
     if (str(t.tabId)) out.tabId = t.tabId;
     if (str(t.parentId)) out.parentId = t.parentId;
     if (str(t.nextId)) out.nextId = t.nextId;
@@ -843,7 +850,7 @@ function tabReport(p) {
     if (!tab.id && !list.length && ids.size) return '';
     const items = ui.reportTab === tab.id ? list.map(t => {
       const n = t.subtasks.filter(s => s.done).length;
-      return `<div class="prow tabitem ${t.priority ? 'prio-' + t.priority : ''}"><span class="grow">${esc(taskTitle(t))}</span><span class="muted">${t.subtasks.length ? n + '/' + t.subtasks.length + ' · ' : ''}${STATUS[statusOf(t)]}</span></div>${
+      return `<div class="prow tabitem ${t.priority ? 'prio-' + t.priority : ''}"><span class="grow">${titleHTML(t)}</span><span class="muted">${t.subtasks.length ? n + '/' + t.subtasks.length + ' · ' : ''}${STATUS[statusOf(t)]}</span></div>${
         t.subtasks.length ? `<span class="chips">${t.subtasks.map(s => `<span class="chip ${s.done ? 'done' : 'todo'}">${s.done ? icon('check') : ''}${esc(s.text)}</span>`).join('')}</span>` : ''}`;
     }).join('') || empty('No tasks.') : '';
     return `<button type="button" class="pbar" data-act="reportTab" ${idAttr(tab.id)} aria-expanded="${ui.reportTab === tab.id}"><span class="prow"><span class="grow">${esc(tab.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, p.color)}</button>${items}`;
@@ -991,7 +998,7 @@ function taskHTML(t, o={}) {
   const line = who || meta ? `<div class="muted cardtime tmeta">${who}${meta ? `<span class="mtext">${owner ? '· ' : ''}${esc(meta)}</span>` : ''}</div>` : '';
   return `<div ${t.priority ? `title="${{low:'Low', med:'Medium', high:'High'}[t.priority]} priority"` : ''} class="task tcard ${t.priority ? 'prio-' + t.priority : ''} ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
     <div class="trow"><input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
-      <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${t.wip ? '<span class="tag wip">WIP</span>' : ''}</div>${line}</div>
+      <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${titleHTML(t)}${t.wip ? '<span class="tag wip">WIP</span>' : ''}</div>${line}</div>
       <div class="tbtns">${taskButtons(t, o)}</div></div></div>`;
 }
 /* WIP, Edit, Delete; or the arrows while reordering; or the tick box while selecting. */
@@ -1045,7 +1052,7 @@ const views = {
       ${btn('backup','export','Backup to phone','','wide')}</div>`;
     const soonest = countdowns();
     if (soonest.length) h += `<h2>Countdown</h2><div class="card">${soonest.map(t => `<div class="task cdrow" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}>
-      <div class="grow"><b>${esc(taskTitle(t))}</b><div class="muted">${esc([shortDay(t.date), timeText(t)].filter(Boolean).join(' · '))}</div></div><div class="count">${countStatus(t).text}</div></div>`).join('')}</div>`;
+      <div class="grow"><b>${titleHTML(t)}</b><div class="muted">${esc([shortDay(t.date), timeText(t)].filter(Boolean).join(' · '))}</div></div><div class="count">${countStatus(t).text}</div></div>`).join('')}</div>`;
     h += `<h2>Today's tasks (${list.filter(t=>t.done).length}/${list.length} done)</h2><div class="card">${quickAdd(d,'')}${
       taskList(rest(list)) || none(list.length ? 'All of today\'s tasks are in progress.' : 'Nothing planned for today.')}</div>`;
     const due = data.habits.filter(x => x.freq === 'daily' || !doneNow(x) || x.log.includes(d));
@@ -1101,7 +1108,7 @@ const views = {
       ...(t.parentId && find('tasks', t.parentId) ? [['Item', taskTitle(find('tasks', t.parentId))]] : []),
       ['Countdown', t.countdown ? (t.date && !t.done ? countStatus(t).text : 'On') : 'Off']];
     const big = (act, ic, label, extra='') => `<button type="button" data-act="${act}" ${idAttr(t.id)} ${extra}>${icon(ic)}${label}</button>`;
-    return `<h2>Task details</h2><div class="card"><div class="title" style="font-size:1.25rem">${esc(taskTitle(t))} ${status === 'wip' ? '<span class="tag wip">WIP</span>' : ''}</div>
+    return `<h2>Task details</h2><div class="card"><div class="title" style="font-size:1.25rem">${titleHTML(t)} ${status === 'wip' ? '<span class="tag wip">WIP</span>' : ''}</div>
       <dl class="facts">${facts.map(([k,v]) => `<dt>${k}</dt><dd>${k === 'Project' && project(t.projectId) ? projectMark(project(t.projectId)) + ' ' : ''}${esc(v)}</dd>`).join('')}</dl></div>
       <h2>Notes</h2><div class="card pre">${t.note ? esc(t.note) : empty('No notes.')}</div>
       <h2>Subtasks</h2><div class="card">${t.subtasks.map(x => `<div class="subrow"><label class="sub ${x.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.text)}</span></label>${del('subtask', t.id, x.id)}</div>`).join('') || empty('No subtasks.')}</div>
@@ -1195,7 +1202,7 @@ const views = {
   },
 
   trash() {
-    const items = data.trash.map(x => `<div class="card"><div class="row"><div class="grow"><b>${esc(x.label)}</b><div class="muted">${esc(x.kind)} · deleted ${x.at ? fmtWhen(x.at) : ''}</div></div>${del('trash', x.id)}</div>
+    const items = data.trash.map(x => `<div class="card"><div class="row"><div class="grow"><b>${x.kind === 'Task' ? taskMarkIcon(x.add.tasks?.[0]) : ''}${esc(x.label)}</b><div class="muted">${esc(x.kind)} · deleted ${x.at ? fmtWhen(x.at) : ''}</div></div>${del('trash', x.id)}</div>
       ${selecting ? '' : `<div class="actions">${btn('restoreItem','reset','Restore',idAttr(x.id))}</div>`}</div>`).join('');
     return `<h2>Trash</h2>${items || empty('Trash is empty.')}${data.trash.length && !selecting ? btn('emptyTrash','delete','Empty Trash','','wide danger') : ''}`
   }
@@ -1391,7 +1398,8 @@ function taskForm(task, date, projectId, opts={}) {
     <div data-panel="time" hidden>${field('From time','from',t.from ?? '','time') + field('To time','to',t.to ?? '','time')}
       ${field('Slot (optional)','slot',t.slot,'text','list="slots" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
       <datalist id="slots">${['Morning','Afternoon','Evening','Night'].map(s=>`<option value="${s}">`).join('')}</datalist></div>
-    <div class="checks" style="margin-top:10px"><label><input type="checkbox" name="countdown" ${t.countdown ? 'checked' : ''}>Show countdown</label></div>
+    <div class="checks iconrow"><label><input type="checkbox" name="countdown" ${t.countdown ? 'checked' : ''}>Show countdown</label>
+      <input type="hidden" name="icon" value="${t.icon ?? ''}"><button type="button" data-pickicon>${iconButton(t.icon)}</button></div>
     <div data-parentbox><label for="m_parent">Item (optional)</label><select id="m_parent" name="parent"></select></div>
     <details ${more ? 'open' : ''}><summary>More options</summary>
     <label>Priority</label><input type="hidden" name="priority" value="${t.priority}">
@@ -1405,7 +1413,8 @@ function taskForm(task, date, projectId, opts={}) {
     if (whenError(when)) return whenError(when);
     const next = {...t, ...when, title:f.title.value.trim(), projectId:f.project.value, tabId:f.tab.value, parentId:f.parent.value,
       priority:f.priority.value, repeat:f.repeat.value, note:f.note.value.trim(), subtasks:readItems(form, 'subtasks', t.subtasks).items,
-      countdown:f.countdown.checked};
+      countdown:f.countdown.checked, icon:f.icon.value};
+    if (!next.icon) delete next.icon;
     if (!next.title && !next.note) return 'Write a task name';
     if (next.repeat && !next.date) return 'A repeating task needs a date';
     if (next.countdown && !next.date) return 'A countdown needs a date';
@@ -1465,6 +1474,10 @@ function taskForm(task, date, projectId, opts={}) {
       labels();
     } else if (tab) { el.tab.value = tab.dataset.tabId; show(''); }
   });
+  q('[data-pickicon]').onclick = () => chooseIcon(el.icon.value, key => {
+    el.icon.value = key;
+    q('[data-pickicon]').innerHTML = iconButton(key);
+  });
   form.addEventListener('input', labels);
   form.addEventListener('change', labels);
   let chosen = el.project.value;
@@ -1485,6 +1498,42 @@ function taskForm(task, date, projectId, opts={}) {
   show(); labels();
 }
 
+/* The grouped icon list, used by projects and tasks. item() draws one choice. */
+const iconName = key => key === 'today' ? 'home' : key;
+const iconPicker = (item, tag) => `<div class="iconpick" role="group" aria-label="Icons">${ICON_GROUPS.map(([group, list]) => `<div data-group="${group}"><div class="muted">${group}</div><div class="swatches">${list.map(([key, words='']) =>
+  `<${tag} ${tag === 'button' ? `type="button" data-icon="${key}" aria-label="${iconName(key)}"` : ''} data-find="${key} ${words} ${group.toLowerCase()}" title="${iconName(key)}">${item(key)}</${tag}>`).join('')}</div></div>`).join('')}
+  <div class="muted" data-noicon hidden>No icon found.</div></div>`;
+function wireIconPicker(scope, chosen) {
+  const find = scope.querySelector('#m_iconfind'), picker = scope.querySelector('.iconpick');
+  find.oninput = () => {
+    const q = find.value.trim().toLowerCase();
+    for (const choice of picker.querySelectorAll('[data-find]')) choice.hidden = !choice.dataset.find.includes(q);
+    for (const group of picker.querySelectorAll('[data-group]')) group.hidden = !group.querySelector('[data-find]:not([hidden])');
+    picker.querySelector('[data-noicon]').hidden = !!picker.querySelector('[data-find]:not([hidden])');
+    picker.scrollTop = 0;
+  };
+  find.onkeydown = ev => { if (ev.key === 'Enter') ev.preventDefault(); };   // search, do not save
+  /* open where the current icon is */
+  if (chosen) picker.scrollTop = chosen.getBoundingClientRect().top - picker.getBoundingClientRect().top - 40;
+}
+/* A task's optional icon, chosen on top of the open task form. */
+function chooseIcon(current, done) {
+  const dlg = $('#dlg2');
+  dlg.innerHTML = `<h3>Task icon</h3><label for="m_iconfind">Search</label><input type="search" id="m_iconfind" placeholder="Search icons" autocomplete="off" enterkeyhint="search">
+    ${iconPicker(key => icon(key), 'button')}
+    <div class="row formfoot"><button type="button" class="grow" data-cancel>Cancel</button><button type="button" class="grow" data-icon="">No icon</button></div>`;
+  dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+  for (const b of dlg.querySelectorAll('[data-icon]')) {
+    if (b.dataset.icon) b.setAttribute('aria-pressed', b.dataset.icon === current);
+    b.onclick = () => { dlg.close(); done(b.dataset.icon); };
+  }
+  dlg.showModal();
+  wireIconPicker(dlg, current && dlg.querySelector(`[data-icon="${current}"]`));
+}
+const taskMarkIcon = t => t?.icon ? `<svg class="ic ticon" viewBox="0 0 24 24" aria-hidden="true">${PATHS[t.icon]}</svg>` : '';
+const titleHTML = t => taskMarkIcon(t) + esc(taskTitle(t));
+const iconButton = key => (key ? icon(key) : icon('add')) + 'Icon';
+
 /* after: called with a newly made project; dlg lets it sit on top of another form. */
 function projectForm(p, after, dlg) {
   const x = p ?? {name:'', icon:'projects', color:COLORS[1], target:''};
@@ -1495,10 +1544,7 @@ function projectForm(p, after, dlg) {
     <button type="button" class="del" data-tabdrop aria-label="Remove tab">${icon('delete')}</button></div>`;
   const form = openForm(p ? 'Edit project' : 'New project', `
     ${field('Name','name',x.name,'text','autocomplete="off" placeholder="College, Coding, Fitness …"')}
-    <label for="m_iconfind">Icon</label><input type="search" id="m_iconfind" placeholder="Search icons" autocomplete="off" enterkeyhint="search">
-    <div class="iconpick" role="group" aria-label="Icons">${ICON_GROUPS.map(([group, list]) => `<div data-group="${group}"><div class="muted">${group}</div><div class="swatches">${list.map(([key, words='']) =>
-      `<label data-find="${key} ${words} ${group.toLowerCase()}" title="${key === 'today' ? 'home' : key}"><input type="radio" name="icon" value="${key}" ${key === x.icon ? 'checked' : ''} aria-label="${key === 'today' ? 'home' : key}"><span>${icon(key)}</span></label>`).join('')}</div></div>`).join('')}
-      <div class="muted" data-noicon hidden>No icon found.</div></div>
+    <label for="m_iconfind">Icon</label><input type="search" id="m_iconfind" placeholder="Search icons" autocomplete="off" enterkeyhint="search">${iconPicker(key => `<input type="radio" name="icon" value="${key}" ${key === x.icon ? 'checked' : ''} aria-label="${iconName(key)}"><span>${icon(key)}</span>`, 'label')}
     <label>Color</label>${radios('color', COLORS, x.color, v => `style="background:${v}">`)}
     ${field('Target date (optional)','target',x.target,'date')}
     <label>Tabs (optional)</label>
@@ -1524,18 +1570,7 @@ function projectForm(p, after, dlg) {
     if (gone.length) showUndo(gone);
   }, 'Save', dlg);
   const rows = form.querySelector('[data-tabrows]'), input = form.elements.newtab;
-  const find = form.querySelector('#m_iconfind'), picker = form.querySelector('.iconpick');
-  find.oninput = () => {
-    const q = find.value.trim().toLowerCase();
-    for (const label of picker.querySelectorAll('[data-find]')) label.hidden = !label.dataset.find.includes(q);
-    for (const group of picker.querySelectorAll('[data-group]')) group.hidden = !group.querySelector('[data-find]:not([hidden])');
-    picker.querySelector('[data-noicon]').hidden = !!picker.querySelector('[data-find]:not([hidden])');
-    picker.scrollTop = 0;
-  };
-  find.onkeydown = ev => { if (ev.key === 'Enter') ev.preventDefault(); };   // search, do not save
-  /* open where the current icon is */
-  const chosen = picker.querySelector('input:checked')?.parentElement;
-  if (chosen) picker.scrollTop = chosen.getBoundingClientRect().top - picker.getBoundingClientRect().top - 40;
+  wireIconPicker(form, form.querySelector('.iconpick input:checked')?.parentElement);
   const addTab = () => {
     if (!input.value.trim()) return input.focus();
     rows.insertAdjacentHTML('beforeend', tabRow({id:uid(), name:input.value.trim()}));
@@ -1926,7 +1961,9 @@ function planImport(raw) {
     if (whenError(when)) fail(whenError(when) + '.');
     if (repeat && !date) fail('a repeating task needs a date.');
     const done = r.done === true || r.status === 'done';
-    return {...when, priority, repeat, note:text(r.note), countdown:r.countdown === true && !!date, done, wip:!done && (r.wip === true || r.status === 'wip')};
+    const pic = text(r.icon);
+    if (pic && !PROJECT_ICONS.includes(pic)) fail(`icon "${pic}" is not known.`);
+    return {...when, icon:pic, priority, repeat, note:text(r.note), countdown:r.countdown === true && !!date, done, wip:!done && (r.wip === true || r.status === 'wip')};
   };
   /* An item is a task kept in a tab. Finds it or plans it, and adds any new subtasks. Returns its id. */
   const itemFor = (projectId, tabId, name, subs, fail, more={}) => {
@@ -2015,7 +2052,7 @@ async function chooseImport(file) {
   const dlg = $('#dlg');
   dlg.innerHTML = `<h3>Import tasks</h3><p><b>${counts.join(', ')}</b>${skipped ? `, ${skipped} already there (skipped)` : ''}</p>
     ${projects.length ? `<p class="muted">New projects: ${projects.map(p => esc(p.name)).join(', ')}</p>` : ''}
-    <div class="preview">${tasks.map(t => `<div class="task"><div class="grow"><b>${esc(taskTitle(t))}</b><div class="muted">${esc([
+    <div class="preview">${tasks.map(t => `<div class="task"><div class="grow"><b>${titleHTML(t)}</b><div class="muted">${esc([
       projName.get(t.projectId) ?? 'No project', t.date ? shortDay(t.date) + (t.endDate ? '–' + shortDay(t.endDate) : '') : 'No date', timeText(t),
       {low:'Low',med:'Medium',high:'High'}[t.priority], t.subtasks.length ? plural(t.subtasks.length,'subtask') : '', t.countdown ? 'countdown' : ''].filter(Boolean).join(' · '))}</div></div></div>`).join('') || empty('No new tasks.')}</div>
     <div class="row" style="margin-top:12px"><button type="button" class="grow" data-cancel>Cancel</button>

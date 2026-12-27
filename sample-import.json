@@ -10,7 +10,7 @@
         {
           "name": "Workouts",
           "items": [
-            { "name": "Leg day", "subtasks": ["Squats", "Lunges", "Stretch"] },
+            { "name": "Leg day", "icon": "fitness", "subtasks": ["Squats", "Lunges", "Stretch"] },
             { "name": "Half marathon", "date": "2027-02-14", "from": "07:00", "to": "10:00", "priority": "high", "countdown": true }
           ]
         }
@@ -20,6 +20,7 @@
   "tasks": [
     {
       "title": "Morning run",
+      "icon": "running",
       "project": "Fitness",
       "tab": "Workouts",
       "date": "2027-01-10",
