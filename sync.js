@@ -1,7 +1,7 @@
 'use strict';
 /* Two-way sync between this browser (IndexedDB) and a private Google Sheet.
    Every change is saved in the browser first. Nothing here is a password or secret. */
-const Sync = (() => {
+window.Sync = (() => {
   const CLIENT_ID = '870887006025-vrlifh3fi0tc4lae19pt9h80c9p3t3g9.apps.googleusercontent.com';
   const URL_EXEC = 'https://script.google.com/macros/s/AKfycbzEBUiSwbCiASXSbPDcHnLAHLa0jfdxYAstfQdMaSyf90mf_20pPTIOD2HhFiAuT-YHoA/exec';
   const BATCH = 400;
@@ -155,7 +155,7 @@ const Sync = (() => {
   }
 
   async function post(body) {
-    const res = await fetch(URL_EXEC, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    const res = await fetch(URL_EXEC, {method: 'POST', signal: AbortSignal.timeout?.(45000), headers: {'Content-Type': 'text/plain;charset=utf-8'},
       body: JSON.stringify({...body, idToken: state.token})});
     const out = await res.json();
     if (!out.ok) {
@@ -306,7 +306,7 @@ const Sync = (() => {
       if (again && !busy() && !error) soon(1000);
     }
   }
-  function soon(ms = 1500) {
+  function soon(ms = 500) {
     clearTimeout(timer);
     timer = setTimeout(() => run(false), ms);
   }
@@ -335,7 +335,7 @@ const Sync = (() => {
     return `<div class="card"><b>Sync with Google Sheet</b>
       <p data-syncline role="status">${line()}</p>
       ${state ? `<p class="muted">${esc(state.user.email)}</p>` : '<p class="muted">Optional. The app works without it.</p>'}
-      ${need ? '<div id="gsibtn"></div>' : btn('syncNow', 'reset', 'Sync now', '', 'primary wide')}
+      ${need ? '<div id="gsibtn"></div>' : btn('syncNow', 'reset', error ? 'Retry' : 'Sync now', '', 'primary wide')}
       ${state ? btn('signOut', 'export', 'Sign out', '', 'wide') : ''}</div>`;
   }
   /* Small line on Today, only for signed-in users. */

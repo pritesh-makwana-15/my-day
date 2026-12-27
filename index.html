@@ -20,7 +20,9 @@ body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-a
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
 .wrap{max-width:640px;margin:0 auto}
 header .wrap{display:flex;align-items:center;gap:10px}
-h1{font-size:1.15rem;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#apptoday{flex:1 0 auto;font-size:.85rem;white-space:nowrap}
+.cardtime{font-size:.78rem;white-space:nowrap}
+h1{font-size:1.15rem;margin:0;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{padding:4px 14px 16px}
 h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 2px 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;overflow-wrap:anywhere}
@@ -193,8 +195,8 @@ dialog[open]::backdrop{animation:fade .18s ease}
 </style>
 </head>
 <body>
-<header><div class="wrap"><button id="backbtn" aria-label="Back" hidden></button><h1 id="apptitle">My Day</h1><button id="selectbtn" hidden>Select</button><button id="themebtn" aria-label="Toggle dark mode"></button></div></header>
-<main class="wrap" id="main"><p class="muted">Loading your data…</p></main>
+<header><div class="wrap"><button id="backbtn" aria-label="Back" hidden></button><h1 id="apptitle">My Day</h1><span id="apptoday" class="muted"></span><button id="selectbtn" hidden>Select</button><button id="themebtn" aria-label="Toggle dark mode"></button></div></header>
+<main class="wrap" id="main"><p class="muted" data-loading>Loading your data…</p></main>
 <nav><div class="wrap" id="nav"></div></nav>
 <dialog id="dlg"></dialog>
 <dialog id="ask"></dialog>
@@ -205,9 +207,33 @@ dialog[open]::backdrop{animation:fade .18s ease}
 <div id="toast" role="status"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 
-<script src="sync.js"></script>
+<script>
+/* If the data does not open in time, say so. Nothing is changed or replaced. */
+setTimeout(() => {
+  const m = document.getElementById('main');
+  if (m.querySelector('[data-loading]')) m.innerHTML = '<div class="card" data-loading><b>Your data is taking too long to open.</b><p>Nothing was changed. Close other My Day windows, then retry.</p><button class="primary wide" onclick="location.reload()">Retry</button></div>';
+}, 8000);
+</script>
 <script>
 'use strict';
+/* Sync is loaded after the screen is drawn, so it can never block it. This stands in until then. */
+const syncState = change => new Promise(done => {
+  const tx = db.transaction(STORE, 'readwrite'), os = tx.objectStore(STORE);
+  os.get('sync').onsuccess = ev => change(os, ev.target.result);
+  tx.oncomplete = tx.onabort = () => done();
+});
+window.Sync = {
+  card: () => '', chip: () => '', changed() {},
+  forget: () => syncState(os => os.delete('sync')),
+  replaced: () => syncState((os, s) => { if (s) os.put({...s, linked: false, paused: true, since: 0, items: {}}, 'sync'); })
+};
+function loadSync() {
+  const s = document.createElement('script');
+  s.src = 'sync.js';
+  s.onload = () => Sync.start().catch(() => {});
+  s.onerror = () => { s.remove(); window.addEventListener('online', loadSync, {once:true}); };
+  document.body.append(s);
+}
 /* ================= names that must never change (they locate saved data) ================= */
 const OLD_KEY = 'examTracker.v1';       // old localStorage copy: only ever read
 const MOVED = 'myPlanner.movedToDB';    // set once data is safely in IndexedDB
@@ -295,6 +321,9 @@ const clean = {
       type: ['study','revision','rest','task'].includes(t.type) ? t.type : 'task', note:str(t.note), done:t.done === true,
       projectId:str(t.projectId), title:str(t.title), priority: ['low','med','high'].includes(t.priority) ? t.priority : '',
       subtasks: checklist(t.subtasks), repeat: ['daily','weekly','monthly'].includes(t.repeat) ? t.repeat : ''};
+    if (out.date && isDate(t.endDate) && t.endDate > out.date) out.endDate = t.endDate;
+    if (isTime(str(t.from))) out.from = t.from;
+    if (isTime(str(t.to))) out.to = t.to;
     if (t.wip === true && !out.done) out.wip = true;
     if (str(t.nextId)) out.nextId = t.nextId;
     if (Number.isInteger(t.anchor)) out.anchor = t.anchor;
@@ -468,7 +497,7 @@ async function start() {
   history.replaceState(route, '');
   render();
   askPersist();
-  Sync.start().catch(() => {});
+  loadSync();
 }
 
 /* Shown instead of the app when loading fails. Nothing is written unless a button is pressed. */
@@ -518,7 +547,30 @@ const project = id => data.projects.find(p => p.id === id);
 const examProj = () => data.projects.find(p => p.kind === 'exam');
 const examsActive = () => examProj() && !examProj().archived;
 const liveTasks = () => data.tasks.filter(t => !project(t.projectId)?.archived);
-const tasksOn = date => liveTasks().filter(t => t.date === date);
+const lastDay = t => t.endDate || t.date;
+const onDay = (t, date) => !!t.date && t.date <= date && date <= lastDay(t);
+const tasksOn = date => liveTasks().filter(t => onDay(t, date));
+const rankOf = t => t.from ? +t.from.slice(0,2) + t.from.slice(3)/60 : slotRank(t.slot);
+/* "9–10:30 AM", "11 AM–1 PM", or the old slot word */
+function timeText(t) {
+  const a = fmtTime(t.from), b = fmtTime(t.to);
+  if (a && b) return (a.slice(-2) === b.slice(-2) ? a.slice(0,-3) : a) + '–' + b;
+  return a || (b ? 'until ' + b : t.slot);
+}
+const shortDay = s => parseDate(s).toLocaleDateString('en-GB', {day:'numeric', month:'short'});
+/* a repeating task keeps the same number of days */
+function moveEnd(next, from) {
+  if (!from.endDate) return;
+  next.endDate = addDays(next.date, Math.round((parseDate(from.endDate) - parseDate(from.date)) / 864e5));
+}
+const whenFields = t => field('From date (empty = Someday)','date',t.date,'date') + field('To date (optional)','endDate',t.endDate ?? '','date')
+  + field('From time (optional)','from',t.from ?? '','time') + field('To time (optional)','to',t.to ?? '','time');
+const readWhen = f => ({date:f.date.value, endDate:f.endDate.value === f.date.value ? '' : f.endDate.value, from:f.from.value, to:f.to.value, slot:f.slot.value.trim()});
+function whenError(w) {
+  if (w.endDate && !w.date) return 'Choose a From date';
+  if (w.endDate && w.endDate < w.date) return 'To date cannot be before From date';
+  if (!w.endDate && w.from && w.to && w.to < w.from) return 'To time cannot be before From time';
+}
 const sortedExams = () => [...data.exams].sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
 const examsOn = date => examsActive() ? data.exams.filter(e => e.date === date) : [];
 const shortUnit = n => n.replace(/^Unit\s+(\d+)$/i, 'U$1');
@@ -554,8 +606,8 @@ function slotRank(slot) {
 }
 /* Puts a task after the last task of the same day that is not later than it. */
 function place(task) {
-  const r = slotRank(task.slot);
-  let at = data.tasks.findIndex(t => t.date === task.date && slotRank(t.slot) > r);
+  const r = rankOf(task);
+  let at = data.tasks.findIndex(t => t.date === task.date && rankOf(t) > r);
   if (at < 0) at = data.tasks.length;
   data.tasks.splice(at, 0, task);
 }
@@ -576,6 +628,7 @@ function setDone(t, done) {
     let date = stepDate(t.date, t.repeat, anchor);
     while (date < today()) date = stepDate(date, t.repeat, anchor);
     const next = {...t, id:uid(), date, anchor, done:false, subtasks: t.subtasks.map(s => ({...s, id:uid(), done:false}))};
+    moveEnd(next, t);
     delete next.nextId; delete next.wip;
     t.nextId = next.id;
     place(next);
@@ -622,22 +675,13 @@ const doneNow = h => h.freq === 'weekly' ? h.log.some(d => weekStart(d) === week
 const streakText = h => streak(h) + (h.freq === 'weekly' ? '-week' : '-day') + ' streak';
 
 /* ================= pieces of screens ================= */
+/* A card shows the name, the time or slot and the WIP badge. Everything else is in task details. */
 function taskHTML(t, o={}) {
-  const p = project(t.projectId);
-  const head = t.title || [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ');
-  const meta = [o.showDate && t.date ? fmtDate(t.date) : '', t.slot].filter(Boolean).map(esc);
-  if (p && !o.hideProject) meta.push(`<span style="white-space:nowrap"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`);
-  const tag = (t.wip ? '<span class="tag wip">WIP</span>' : '') + (t.type === 'rest' ? '<span class="tag">Rest</span>' : t.type === 'revision' ? '<span class="tag">Revision</span>' : '')
-    + (t.priority ? `<span class="tag ${t.priority}">${{low:'Low',med:'Medium',high:'High'}[t.priority]}</span>` : '')
-    + (t.repeat ? `<span class="tag">${{daily:'Daily',weekly:'Weekly',monthly:'Monthly'}[t.repeat]}</span>` : '');
-  const extra = t.title ? [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ') : '';
-  const note = [extra, head ? t.note : ''].filter(Boolean).join('\n');
+  const meta = [o.pending && t.date ? shortDay(lastDay(t)) : '', timeText(t)].filter(Boolean).join(' · ');
   return `<div class="task tcard ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
     <div class="trow"><input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
-      <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${tag}</div>${meta.length ? `<div class="muted">${meta.join(' · ')}</div>` : ''}
-        ${note ? `<div class="muted pre">${esc(note)}</div>` : ''}</div>
-      <div class="tbtns">${taskButtons(t, o)}</div></div>
-    ${t.subtasks.length ? `<div class="sublist">${t.subtasks.map(x => `<div class="subrow"><label class="sub ${x.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.text)}</span></label>${del('subtask', t.id, x.id)}</div>`).join('')}</div>` : ''}</div>`;
+      <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${t.wip ? '<span class="tag wip">WIP</span>' : ''}</div>${meta ? `<div class="muted cardtime">${esc(meta)}</div>` : ''}</div>
+      <div class="tbtns">${taskButtons(t, o)}</div></div></div>`;
 }
 /* WIP, Edit, Delete; or the arrows while reordering; or the tick box while selecting. */
 function taskButtons(t, o) {
@@ -685,13 +729,14 @@ function subjectCards(edit) {
 const examViews = {
   timetable(p) {
     const d = today(), mine = data.tasks.filter(t => t.projectId === p.id);
-    const dates = [...new Set([...mine.map(t => t.date), ...data.exams.map(e => e.date)])].filter(Boolean).sort();
+    const days = t => { const out = [t.date]; while (t.date && out.length < 366 && out[out.length-1] < lastDay(t)) out.push(addDays(out[out.length-1], 1)); return out; };
+    const dates = [...new Set([...mine.flatMap(days), ...data.exams.map(e => e.date)])].filter(Boolean).sort();
     let h = `<h2>Study plan</h2>${btn('addTask','add','Add task',`data-date="${d}" data-project="${p.id}"`,'primary wide')}${reorderButton()}`;
     for (const date of dates) {
-      if (ui.status !== 'all' && !shown(mine.filter(t => t.date === date)).length) continue;
+      if (ui.status !== 'all' && !shown(mine.filter(t => onDay(t, date))).length) continue;
       h += `<h2>${fmtDate(date)}${date === d ? ' · Today' : ''}</h2><div class="card day ${date<d?'past':date===d?'today':''}" data-day="${date}">${
         data.exams.filter(e => e.date === date).map(examLine).join('')}${
-        taskList(shown(mine.filter(t => t.date === date)), {edit:true, move:true, hideProject:true})}
+        taskList(shown(mine.filter(t => onDay(t, date))), {edit:true, move:true, hideProject:true})}
         ${btn('addTask','add','Add to this day',`data-date="${date}" data-project="${p.id}"`)}</div>`;
     }
     const some = shown(mine.filter(t => !t.date));
@@ -726,8 +771,8 @@ const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:tod
 const views = {
   today() {
     const d = today(), list = tasksOn(d), exams = examsOn(d);
-    const pending = liveTasks().filter(t => !t.done && t.date && t.date < d && t.type !== 'rest').sort((a,b) => a.date.localeCompare(b.date));
-    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')} · ${fmtDate(d)}</h2>${Sync.chip()}${filterBar()}`;
+    const pending = liveTasks().filter(t => !t.done && t.date && lastDay(t) < d && t.type !== 'rest').sort((a,b) => a.date.localeCompare(b.date));
+    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')}</h2>${Sync.chip()}${filterBar()}`;
     /* With no filter, tasks in progress are gathered at the top instead of in the lists below. */
     const rest = l => ui.status === 'all' ? l.filter(t => !t.wip) : shown(l);
     const wip = liveTasks().filter(t => t.wip);
@@ -746,7 +791,7 @@ const views = {
     if (due.length) h += `<h2>Habits</h2><div class="card">${due.map(x => `<div class="task ${x.log.includes(d)?'done':''}">
       <input type="checkbox" data-habit="${esc(x.id)}" data-date="${d}" ${x.log.includes(d)?'checked':''} aria-label="Done: ${esc(x.name)}">
       <div class="grow"><div class="title">${esc(x.name)}</div><div class="muted">${x.freq === 'weekly' ? 'Weekly' : 'Daily'} · ${streakText(x)}</div></div>${del('habit', x.id)}</div>`).join('')}</div>`;
-    h += `<h2>Pending from earlier (${pending.length})</h2><div class="card">${taskList(rest(pending), {showDate:true, edit:true}) || none('You are all caught up')}</div>`;
+    h += `<h2>Pending from earlier (${pending.length})</h2><div class="card">${taskList(rest(pending), {pending:true, edit:true}) || none('You are all caught up')}</div>`;
     const pinned = data.memos.filter(m => m.pinned);
     if (pinned.length) h += `<h2>Pinned notes</h2>${pinned.map(memoCard).join('')}`;
     return h;
@@ -778,7 +823,7 @@ const views = {
     const t = find('tasks', route.id);
     if (!t) return empty('This task no longer exists.');
     const exam = project(t.projectId)?.kind === 'exam', status = statusOf(t);
-    const facts = [['Project', project(t.projectId)?.name || 'No project'], ['Date', t.date ? fmtDate(t.date) : 'No date (Someday)'], ['Time', t.slot || 'Not set'],
+    const facts = [['Project', project(t.projectId)?.name || 'No project'], ['Date', t.date ? fmtDate(t.date) + (t.endDate ? ' to ' + fmtDate(t.endDate) : '') : 'No date (Someday)'], ['Time', (t.from || t.to ? timeText(t) : '') || 'Not set'], ['Slot', t.slot || 'None'],
       ['Priority', {'':'None', low:'Low', med:'Medium', high:'High'}[t.priority]], ['Status', STATUS[status]],
       ['Repeat', {'':'Does not repeat', daily:'Every day', weekly:'Every week', monthly:'Every month'}[t.repeat]],
       ...(exam ? [['Type', {study:'Study', revision:'Revision', rest:'Rest / other', task:'Normal task'}[t.type]], ['Subject', subName(t.subjectId) || 'None'], ['Units', unitLabels(t) || 'None']] : [])];
@@ -916,6 +961,8 @@ function applyChrome() {
   $('meta[name=theme-color]').content = dark ? '#0f1117' : '#1d4ed8';
   $('#themebtn').innerHTML = icon(dark ? 'sun' : 'moon');
   $('#apptitle').textContent = document.title = appName();
+  const now = new Date(), part = o => now.toLocaleDateString('en-GB', o);
+  $('#apptoday').textContent = `${part({weekday:'short'})}, ${now.getDate()} ${part({month:'short'})}`;
 }
 /* Effects only decorate what was already drawn and saved; nothing waits for them. */
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1025,8 +1072,8 @@ function taskForm(task, date, projectId) {
   if (!task && isExam(t.projectId)) Object.assign(t, {type:'study', slot:'Morning', subjectId:data.subjects[0]?.id ?? ''});
   const form = openForm(task ? 'Edit / move task' : 'Add task', `
     ${field('Task name','title',t.title,'text','autocomplete="off"')}
-    ${field('Date (empty = Someday)','date',t.date,'date')}
-    ${field('Time','slot',t.slot,'text','list="slots" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
+    ${whenFields(t)}
+    ${field('Slot (optional)','slot',t.slot,'text','list="slots" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
     <datalist id="slots">${['Morning','Afternoon','Evening','6:00–9:30 AM','10 AM–1 PM','After 4 PM'].map(s=>`<option value="${s}">`).join('')}</datalist>
     ${select('Project','project',t.projectId,[['','No project'], ...data.projects.map(p => [p.id, p.name + (p.archived ? ' (archived)' : '')])])}
     <div id="exambox">
@@ -1040,7 +1087,9 @@ function taskForm(task, date, projectId) {
     ${itemEditor('Subtasks','subtasks',t.subtasks)}`,
   f => {
     const exam = isExam(f.project.value);
-    const next = {...t, title:f.title.value.trim(), date:f.date.value, slot:f.slot.value.trim(), projectId:f.project.value,
+    const when = readWhen(f);
+    if (whenError(when)) return whenError(when);
+    const next = {...t, ...when, title:f.title.value.trim(), projectId:f.project.value,
       priority:f.priority.value, repeat:f.repeat.value, note:f.note.value.trim(), subtasks:readItems(form, 'subtasks', t.subtasks).items,
       type: exam ? f.type.value : 'task', subjectId: exam ? f.subject.value : '',
       unitIds: exam ? [...form.querySelectorAll('[name=unit]:checked')].map(c => c.value) : []};
@@ -1049,8 +1098,9 @@ function taskForm(task, date, projectId) {
     if (next.repeat && !next.date) return 'A repeating task needs a date';
     if (next.repeat && next.type === 'study') return 'Study tasks cannot repeat. Change the type to Revision or Normal.';
     if (next.date !== t.date) delete next.anchor;
+    for (const k of ['endDate','from','to']) if (!next[k]) delete next[k];
     const i = data.tasks.findIndex(x => x.id === next.id);
-    if (i >= 0 && data.tasks[i].date === next.date && data.tasks[i].slot === next.slot) data.tasks[i] = next;
+    if (i >= 0 && data.tasks[i].date === next.date && rankOf(data.tasks[i]) === rankOf(next)) data.tasks[i] = next;
     else { if (i >= 0) data.tasks.splice(i, 1); place(next); }
     trashRemoved('subs', next.id, readItems(form, 'subtasks', t.subtasks).removed);
   });
@@ -1094,8 +1144,8 @@ function newTaskForm(projectId = '') {
   const form = openForm('New task', `
     ${field('Task name','title','','text','autocomplete="off"')}
     ${select('Project','project',projectId,[['','No project'], ...projects.map(p => [p.id, p.name]), [NEW,'+ Create new project']])}
-    ${field('Date (empty = Someday)','date',day,'date')}
-    ${field('Time','slot','','text','list="slots2" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
+    ${whenFields({date:day})}
+    ${field('Slot (optional)','slot','','text','list="slots2" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
     <datalist id="slots2">${['Morning','Afternoon','Evening'].map(x => `<option value="${x}">`).join('')}</datalist>
     ${select('Priority','priority','',[['','None'],['low','Low'],['med','Medium'],['high','High']])}
     ${area('Notes','note','')}`,
@@ -1103,7 +1153,9 @@ function newTaskForm(projectId = '') {
     const title = f.title.value.trim();
     if (!title) return 'Write a task name';
     if (f.project.value === NEW) return 'Choose a project';
-    place(newTask({title, projectId:f.project.value, date:f.date.value, slot:f.slot.value.trim(), priority:f.priority.value, note:f.note.value.trim()}));
+    const when = readWhen(f);
+    if (whenError(when)) return whenError(when);
+    place(newTask({title, projectId:f.project.value, ...when, priority:f.priority.value, note:f.note.value.trim()}));
     ui.status = 'all';
     toast('Task added');
   });
@@ -1266,6 +1318,7 @@ function deleteTask(t, scope) {
     const anchor = t.anchor ?? parseDate(t.date).getDate();
     const next = {...t, id:uid(), date:stepDate(t.date, t.repeat, anchor), anchor, done:false, subtasks:t.subtasks.map(x => ({...x, id:uid(), done:false}))};
     spawned = next.id;
+    moveEnd(next, t);
     delete next.wip;
     place(next);
     before.forEach(x => x.nextId = next.id);
