@@ -112,6 +112,16 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .cal button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
 .cal .dots{display:flex;gap:2px;height:6px}
 .cal .dots i{width:6px;height:6px;border-radius:50%}
+.cal .dots b{font-size:.6rem;line-height:6px}
+/* project colours, mixed with the text colour so they show on light and dark */
+.pdot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--pc) 75%,var(--text))}
+.examdot{background:var(--bad)}
+.pname{color:color-mix(in srgb,var(--pc) 55%,var(--text));font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9rem}
+.tmeta{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
+.tmeta .mtext{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.legend button{min-height:34px;padding:2px 10px;font-size:.85rem;background:transparent}
+.legend button[aria-pressed=true]{border-color:var(--accent);background:var(--soft)}
 .cal .on,.cal button.on{background:var(--ok);border-color:var(--ok);color:var(--card)}
 .swatches{display:flex;flex-wrap:wrap;gap:6px}
 .swatches label{margin:0;position:relative}
@@ -903,9 +913,13 @@ const streakText = h => streak(h) + (h.freq === 'weekly' ? '-week' : '-day') + '
 function taskHTML(t, o={}) {
   const up = t.parentId && find('tasks', t.parentId);
   const meta = [o.pending && t.date ? shortDay(lastDay(t)) : '', timeText(t), up ? 'in ' + taskTitle(up) : ''].filter(Boolean).join(' · ');
+  /* which project it belongs to, except inside that project */
+  const owner = o.hideProject ? null : project(t.projectId);
+  const who = o.hideProject ? '' : `<i class="pdot" style="--pc:${owner?.color ?? 'var(--muted)'}"></i>${owner ? `<span class="pname" style="--pc:${owner.color}">${esc(owner.name)}</span>` : ''}`;
+  const line = who || meta ? `<div class="muted cardtime tmeta">${who}${meta ? `<span class="mtext">${owner ? '· ' : ''}${esc(meta)}</span>` : ''}</div>` : '';
   return `<div class="task tcard ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
     <div class="trow"><input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
-      <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${t.wip ? '<span class="tag wip">WIP</span>' : ''}</div>${meta ? `<div class="muted cardtime">${esc(meta)}</div>` : ''}</div>
+      <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${t.wip ? '<span class="tag wip">WIP</span>' : ''}</div>${line}</div>
       <div class="tbtns">${taskButtons(t, o)}</div></div></div>`;
 }
 /* WIP, Edit, Delete; or the arrows while reordering; or the tick box while selecting. */
@@ -1002,7 +1016,7 @@ function tabView(p, tabId) {
 }
 
 /* ================= screens ================= */
-const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', projTab:'tasks', reportTab:null, search:'', period:'7'};
+const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', projTab:'tasks', reportTab:null, calProject:null, search:'', period:'7'};
 const views = {
   today() {
     const d = today(), list = tasksOn(d), exams = examsOn(d);
@@ -1040,18 +1054,29 @@ const views = {
     }
     const [y,m] = ui.month.split('-').map(Number), first = `${ui.month}-01`;
     const count = new Date(y, m, 0).getDate(), lead = (parseDate(first).getDay() + 6) % 7;
+    const only = ui.calProject, wanted = t => only === null || (project(t.projectId)?.id ?? '') === only;
+    const examShown = only === null || project(only)?.kind === 'exam';
     h += `<h2></h2><div class="card"><div class="row">${btn('month','back','','data-v="-1" aria-label="Previous month"')}
       <b class="grow" style="text-align:center">${parseDate(first).toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</b>
       ${btn('month','next','','data-v="1" aria-label="Next month"')}</div><div class="cal">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(x => `<span class="muted">${x}</span>`).join('')}${'<span></span>'.repeat(lead)}`;
     for (let i = 1; i <= count; i++) {
       const d = `${ui.month}-${String(i).padStart(2,'0')}`;
-      const colors = [...(examsOn(d).length ? ['var(--bad)'] : []), ...new Set(tasksOn(d).map(t => project(t.projectId)?.color ?? 'var(--muted)'))].slice(0,4);
-      h += `<button class="${d===today()?'today':''}" data-act="pickDay" data-v="${d}" aria-pressed="${d===ui.day}" aria-label="${fmtDate(d)}">${i}<span class="dots">${colors.map(c => `<i style="background:${c}"></i>`).join('')}</span></button>`;
+      /* one dot per project with tasks that day, three at most; a red dot marks an exam */
+      const owners = [...new Set(tasksOn(d).filter(wanted).map(t => project(t.projectId)?.id ?? ''))];
+      const dots = (examsOn(d).length && examShown ? '<i class="examdot"></i>' : '') +
+        owners.slice(0,3).map(id => `<i class="pdot" style="--pc:${project(id)?.color ?? 'var(--muted)'}"></i>`).join('') + (owners.length > 3 ? '<b>+</b>' : '');
+      h += `<button class="${d===today()?'today':''}" data-act="pickDay" data-v="${d}" aria-pressed="${d===ui.day}" aria-label="${fmtDate(d)}">${i}<span class="dots">${dots}</span></button>`;
     }
-    h += `</div>${btn('goToday','today','Go to today','','wide')}</div>`;
-    const list = tasksOn(ui.day);
+    /* the legend: projects with tasks this month (and the chosen one); tap to show only it */
+    const last = `${ui.month}-${String(count).padStart(2,'0')}`;
+    const inMonth = new Set(liveTasks().filter(t => t.date && t.date <= last && lastDay(t) >= first).map(t => project(t.projectId)?.id ?? ''));
+    if (only !== null) inMonth.add(only);
+    const legend = [...data.projects.map(p => [p.id, p.name, p.color]), ['', 'No project', 'var(--muted)']].filter(([id]) => inMonth.has(id))
+      .map(([id,name,color]) => `<button type="button" data-act="calProject" ${idAttr(id)} aria-pressed="${only === id}"><i class="pdot" style="--pc:${color}"></i><span class="pname" style="--pc:${color}">${esc(name)}</span></button>`).join('');
+    h += `</div>${legend ? `<div class="legend">${legend}</div>` : ''}${btn('goToday','today','Go to today','','wide')}</div>`;
+    const list = tasksOn(ui.day).filter(wanted);
     return h + `<h2>${fmtDate(ui.day)}</h2><div class="card">${quickAdd(ui.day,'')}${list.length > 1 ? reorderButton() : ''}${
-      examsOn(ui.day).map(examLine).join('') + taskList(shown(list), {edit:true, move:true}) || none('Nothing planned.')}</div>`;
+      (examShown ? examsOn(ui.day).map(examLine).join('') : '') + taskList(shown(list), {edit:true, move:true}) || none('Nothing planned.')}</div>`;
   },
 
   task() {
@@ -1237,7 +1262,7 @@ function applyChrome() {
 /* Effects only decorate what was already drawn and saved; nothing waits for them. */
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let lastScreen = '', popTarget = '';
-const screenKey = () => [route.tab, route.view, route.id, ui.examTab, ui.projTab, ui.reportTab, ui.calMode, ui.status, ui.month, ui.day].join('|');
+const screenKey = () => [route.tab, route.view, route.id, ui.examTab, ui.projTab, ui.reportTab, ui.calProject, ui.calMode, ui.status, ui.month, ui.day].join('|');
 function snapshot() {
   return {rows: new Map([...$('#main').querySelectorAll('.tcard')].map(el => [el.dataset.tid, {el, box: el.getBoundingClientRect()}])),
     bars: [...$('#main').querySelectorAll('.bar i')].map(el => el.style.transform)};
@@ -2106,6 +2131,7 @@ const actions = {
   showProject: el => { ui.examTab = 'timetable'; ui.projTab = 'tasks'; go({tab:'projects', view:'project', id:el.dataset.id}); },
   projectReport: el => go({tab:'progress', view:'report', id:el.dataset.id}),
   goBack: () => history.back(),
+  calProject: el => { ui.calProject = ui.calProject === el.dataset.id ? null : el.dataset.id; render(); },
   seg: el => { ui[el.dataset.name] = el.dataset.v; render(); },
   month: el => { const [y,m] = ui.month.split('-').map(Number); ui.month = ymd(new Date(y, m-1 + +el.dataset.v, 1)).slice(0,7); ui.day = ui.month + '-01'; render(); },
   pickDay: el => { ui.day = el.dataset.v; render(); },
@@ -2219,7 +2245,7 @@ document.addEventListener('click', ev => {
     return requestRestore([...picked].map(r => r.split('|')[1]));
   }
   const nav = ev.target.closest('[data-tab]');
-  if (nav) { ui.status = 'all'; return go({tab:nav.dataset.tab}); }
+  if (nav) { ui.status = 'all'; ui.calProject = null; return go({tab:nav.dataset.tab}); }
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   if (selecting && ['openTask','editTask','openProject'].includes(el.dataset.act)) {

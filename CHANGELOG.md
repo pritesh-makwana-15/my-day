@@ -9,3 +9,4 @@
 - v1.6.0 (2026-12-27): Floating Sync button under "+"; same spacing on all pages (12px / 8px); more room at the bottom.
 - v1.7.0 (2026-12-27): New colours for light (warm cream) and dark mode from shared CSS variables; phone theme colour matches.
 - v1.8.0 (2026-12-27): One shorter task form with date/time buttons and tab buttons; tab items are now tasks; progress per tab; stacked "Add new"; equal Settings buttons.
+- v1.9.0 (2026-12-27): Task cards show the project dot and name; calendar dots per project (3, then +) with a legend that filters by project.

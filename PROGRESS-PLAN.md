@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.8.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.9.0).
 
 ## 1. Screens and features
 
@@ -113,6 +113,10 @@ All colours come from CSS variables at the top of index.html. Light mode is warm
 
 Tab items are ordinary tasks with a tabId. Older items are converted when the app opens (a copy is kept in IndexedDB as "before-tabs"). Exam subjects and units are unchanged. No Apps Script change.
 
-## 15. Still to do
+## 15. Project colours (v1.9.0)
+
+Task cards show a dot and project name in the project colour (grey dot if none). The calendar has one dot per project and a legend; tap a name to filter.
+
+## 16. Still to do
 
 - Android APK: after 6 January.

@@ -1,5 +1,5 @@
 // Saves the app on the phone so it opens with no internet. Change VERSION when files change.
-const VERSION = 'v20';
+const VERSION = 'v21';
 const CACHE = 'exam-tracker-' + VERSION;
 const APP = 'index.html';
 const FILES = ['./', APP, 'exam-tracker.html', 'manifest.json', 'sync.js', 'sample-import.json', 'icons/app-192.png', 'icons/app-512.png',
