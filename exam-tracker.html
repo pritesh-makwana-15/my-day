@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#1d4ed8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Exam Tracker">
 <title>Exam Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <style>
 :root{--bg:#f4f5fb;--card:#fff;--text:#171a2b;--muted:#626880;--line:#e2e4ef;--accent:#4f46e5;--on:#fff;--soft:#eceafd;--ok:#15803d;--warn:#b45309;--bad:#c02626}
 :root[data-theme=dark]{--bg:#0f1117;--card:#191c26;--text:#eceef6;--muted:#9aa0b8;--line:#2b3040;--accent:#8b83ff;--on:#11121a;--soft:#262449;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
@@ -25,9 +28,11 @@ h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut
 .muted{color:var(--muted);font-size:.85rem}
 button,input,select,textarea{font:inherit;color:inherit}
 button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;min-width:40px;padding:6px 12px;cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
 button.danger{color:var(--bad)}
-button.ghost{border:0;background:none;padding:4px 8px;color:var(--muted)}
+button.ghost{border:0;background:none;padding:4px 6px;color:var(--muted)}
 button:disabled{opacity:.3;cursor:default}
 .wide{width:100%;margin-top:4px}
 input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:42px}
@@ -40,10 +45,13 @@ input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--accent)
 .title{font-weight:600}
 .tag{display:inline-block;font-size:.72rem;border-radius:99px;padding:1px 8px;background:var(--soft);margin-left:6px;font-weight:600;vertical-align:1px}
 .tag.exam{background:var(--bad);color:var(--card);margin:0 6px 0 0}
-.actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px}
+.actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0;font-size:.85rem}
+.actions button.ghost{min-width:34px;padding:4px;gap:4px}
+.actions .ic{width:18px;height:18px}
 .bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip .ic{width:14px;height:14px;vertical-align:-2px;margin-right:3px}
 .chip{font-size:.8rem;border:1px solid var(--line);border-radius:8px;padding:2px 8px}
 .chip.done{border-color:var(--ok);color:var(--ok)}
 .chip.none{border-style:dashed;color:var(--muted)}
@@ -53,8 +61,8 @@ input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--accent)
 .day.today{border-color:var(--accent);border-width:2px}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav .wrap{display:flex}
-nav button{flex:1;min-width:0;border:0;background:none;border-radius:0;min-height:60px;padding:4px 0;font-size:.72rem;color:var(--muted)}
-nav button span{display:block;font-size:1.25rem;line-height:1.3}
+nav button{flex-direction:column;gap:2px;flex:1;min-width:0;border:0;background:none;border-radius:0;min-height:60px;padding:4px 0;font-size:.72rem;color:var(--muted)}
+nav .ic{width:24px;height:24px}
 nav button[aria-current=page]{color:var(--accent);font-weight:700}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);width:min(440px,calc(100vw - 24px));max-height:90vh;padding:16px;overflow:auto}
 dialog::backdrop{background:#0008}
@@ -68,7 +76,7 @@ dialog h3{margin:0}
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1 id="apptitle"></h1><button id="themebtn" aria-label="Toggle dark mode">🌓</button></div></header>
+<header><div class="wrap"><h1 id="apptitle"></h1><button id="themebtn" aria-label="Toggle dark mode"></button></div></header>
 <main class="wrap" id="main"></main>
 <nav><div class="wrap" id="nav"></div></nav>
 <dialog id="dlg"></dialog>
@@ -78,7 +86,27 @@ dialog h3{margin:0}
 <script>
 'use strict';
 const KEY = 'examTracker.v1';
-const TABS = [['today','📌','Today'],['timetable','🗓️','Timetable'],['progress','📈','Progress'],['exams','⏳','Exams'],['settings','⚙️','Settings']];
+/* One icon set: 24x24, 2px round line, drawn in the current text colour. */
+const PATHS = {
+  today: '<path d="M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-6h4v6"/>',
+  timetable: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  progress: '<path d="M4 20h16M7 16v-5M12 16V5M17 16v-8"/>',
+  exams: '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+  settings: '<path d="M19.1 10.1L21.9 10.4L21.9 13.6L19.1 13.9L18.3 15.6L20.1 17.9L17.9 20.1L15.7 18.3L13.9 19.1L13.6 21.9L10.4 21.9L10.1 19.1L8.4 18.3L6.1 20.1L3.9 17.9L5.7 15.6L4.9 13.9L2.1 13.6L2.1 10.4L4.9 10.1L5.7 8.3L3.9 6.1L6.1 3.9L8.3 5.7L10.1 4.9L10.4 2.1L13.6 2.1L13.9 4.9L15.7 5.7L17.9 3.9L20.1 6.1L18.3 8.3z"/><circle cx="12" cy="12" r="3"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20h4L20 8l-4-4L4 16zM13.5 6.5l4 4"/>',
+  delete: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  export: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  import: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
+  reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.500M4 3.500v5h5"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.500 4a8.5 8.5 0 1 0 10.500 10.500z"/>',
+  check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>'
+};
+const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
+const TABS = [['today','Today'],['timetable','Timetable'],['progress','Progress'],['exams','Exams'],['settings','Settings']];
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -160,7 +188,7 @@ let data = load();
 let tab = 'today';
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); }
-  catch { toast('⚠️ Could not save. Export a backup now.'); }
+  catch { toast('Could not save. Export a backup now.'); }
 }
 function commit() { save(); render(); }
 
@@ -236,10 +264,10 @@ function taskHTML(t, opts={}) {
     <input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(title)}">
     <div class="grow"><div class="title">${esc(title)}${tag}</div><div class="muted">${esc(sub)}</div>
     ${opts.edit ? `<div class="actions">
-      <button class="ghost" data-act="up" data-id="${esc(t.id)}" ${opts.first?'disabled':''} aria-label="Move up">▲</button>
-      <button class="ghost" data-act="down" data-id="${esc(t.id)}" ${opts.last?'disabled':''} aria-label="Move down">▼</button>
-      <button class="ghost" data-act="editTask" data-id="${esc(t.id)}">Edit / Move</button>
-      <button class="ghost danger" data-act="delTask" data-id="${esc(t.id)}">Delete</button></div>` : ''}
+      <button class="ghost" data-act="up" data-id="${esc(t.id)}" ${opts.first?'disabled':''} aria-label="Move up">${icon('up')}</button>
+      <button class="ghost" data-act="down" data-id="${esc(t.id)}" ${opts.last?'disabled':''} aria-label="Move down">${icon('down')}</button>
+      <button class="ghost" data-act="editTask" data-id="${esc(t.id)}">${icon('edit')}Edit / Move</button>
+      <button class="ghost danger" data-act="delTask" data-id="${esc(t.id)}">${icon('delete')}Delete</button></div>` : ''}
     </div></div>`;
 }
 const examLine = e => `<div class="task"><div class="grow"><span class="tag exam">EXAM</span><b>${esc(subName(e.subjectId))}</b> <span class="muted">${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</span></div></div>`;
@@ -256,9 +284,9 @@ const views = {
       ${next ? `<div class="count">${esc(subName(next.subjectId))} exam<br>${examStatus(next).text}</div>` : ''}</div>${bar(p)}</div>`;
     h += `<h2>Today's tasks (${list.filter(t=>t.done).length}/${list.length} done)</h2><div class="card">${
       exams.map(examLine).join('') + list.map(t => taskHTML(t)).join('') || '<div class="muted">Nothing planned for today.</div>'}</div>
-      <button class="primary wide" data-act="addTask" data-date="${d}">+ Add task for today</button>`;
+      <button class="primary wide" data-act="addTask" data-date="${d}">${icon('add')}Add task for today</button>`;
     h += `<h2>Pending from earlier (${pending.length})</h2><div class="card">${
-      pending.map(t => taskHTML(t, {showDate:true})).join('') || '<div class="muted">You are all caught up 🎉</div>'}</div>`;
+      pending.map(t => taskHTML(t, {showDate:true})).join('') || '<div class="muted">You are all caught up</div>'}</div>`;
     if (data.notes.trim()) h += `<h2>Notes</h2><div class="card" style="white-space:pre-wrap">${esc(data.notes)}</div>`;
     return h;
   },
@@ -266,13 +294,13 @@ const views = {
   timetable() {
     const d = today();
     const dates = [...new Set([...data.tasks, ...data.exams].map(x => x.date))].sort();
-    let h = `<h2>Study plan</h2><button class="primary wide" data-act="addTask" data-date="${d}">+ Add task</button>`;
+    let h = `<h2>Study plan</h2><button class="primary wide" data-act="addTask" data-date="${d}">${icon('add')}Add task</button>`;
     for (const date of dates) {
       const list = tasksOn(date);
       h += `<h2>${fmtDate(date)}${date === d ? ' · Today' : ''}</h2><div class="card day ${date<d?'past':date===d?'today':''}" data-day="${date}">${
         data.exams.filter(e => e.date === date).map(examLine).join('')}${
         list.map((t,i) => taskHTML(t, {edit:true, first:i===0, last:i===list.length-1})).join('')}
-        <button class="ghost" data-act="addTask" data-date="${date}">+ Add to this day</button></div>`;
+        <button class="ghost" data-act="addTask" data-date="${date}">${icon('add')}Add to this day</button></div>`;
     }
     return h;
   },
@@ -285,7 +313,7 @@ const views = {
     for (const s of data.subjects) {
       const q = progress([s]);
       h += `<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b><span class="muted">${q.done}/${q.total} · ${q.pct}%</span></div>${bar(q)}
-        <div class="chips">${s.units.map(u => { const st = unitState(u.id); return `<span class="chip ${st}">${st==='done'?'✓ ':''}${esc(u.name)}</span>`; }).join('')}</div></div>`;
+        <div class="chips">${s.units.map(u => { const st = unitState(u.id); return `<span class="chip ${st}">${st==='done'?icon('check'):''}${esc(u.name)}</span>`; }).join('')}</div></div>`;
     }
     return h + '<div class="muted">A unit is done when all its study tasks are ticked. A dashed unit has no study task yet.</div>';
   },
@@ -296,18 +324,18 @@ const views = {
       h += `<div class="card"><div class="row"><div class="grow"><b>${esc(subName(e.subjectId) || 'Exam')}</b>
         <div class="muted">${fmtDate(e.date)}<br>${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</div></div>
         <div class="count">${examStatus(e).text}</div></div>
-        <div class="actions"><button class="ghost" data-act="editExam" data-id="${esc(e.id)}">Edit</button>
-        <button class="ghost danger" data-act="delExam" data-id="${esc(e.id)}">Delete</button></div></div>`;
+        <div class="actions"><button class="ghost" data-act="editExam" data-id="${esc(e.id)}">${icon('edit')}Edit</button>
+        <button class="ghost danger" data-act="delExam" data-id="${esc(e.id)}">${icon('delete')}Delete</button></div></div>`;
     }
-    h += '<button class="primary wide" data-act="addExam">+ Add exam</button><h2>Daily routine (exam day)</h2><div class="card">';
+    h += '<button class="primary wide" data-act="addExam">' + icon('add') + 'Add exam</button><h2>Daily routine (exam day)</h2><div class="card">';
     data.routine.forEach((r,i) => {
       h += `<div class="task"><div class="grow"><div class="title">${esc(r.text)}</div><div class="muted">${esc(r.time)}</div>
-        <div class="actions"><button class="ghost" data-act="rUp" data-id="${esc(r.id)}" ${i?'':'disabled'} aria-label="Move up">▲</button>
-        <button class="ghost" data-act="rDown" data-id="${esc(r.id)}" ${i<data.routine.length-1?'':'disabled'} aria-label="Move down">▼</button>
-        <button class="ghost" data-act="editRoutine" data-id="${esc(r.id)}">Edit</button>
-        <button class="ghost danger" data-act="delRoutine" data-id="${esc(r.id)}">Delete</button></div></div></div>`;
+        <div class="actions"><button class="ghost" data-act="rUp" data-id="${esc(r.id)}" ${i?'':'disabled'} aria-label="Move up">${icon('up')}</button>
+        <button class="ghost" data-act="rDown" data-id="${esc(r.id)}" ${i<data.routine.length-1?'':'disabled'} aria-label="Move down">${icon('down')}</button>
+        <button class="ghost" data-act="editRoutine" data-id="${esc(r.id)}">${icon('edit')}Edit</button>
+        <button class="ghost danger" data-act="delRoutine" data-id="${esc(r.id)}">${icon('delete')}Delete</button></div></div></div>`;
     });
-    return h + '<button class="ghost" data-act="addRoutine">+ Add routine step</button></div>';
+    return h + '<button class="ghost" data-act="addRoutine">' + icon('add') + 'Add routine step</button></div>';
   },
 
   settings() {
@@ -320,18 +348,18 @@ const views = {
       <h2>Subjects and units</h2>`;
     for (const s of data.subjects) {
       h += `<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b>
-        <button class="ghost" data-act="renSubject" data-id="${esc(s.id)}">Rename</button>
-        <button class="ghost danger" data-act="delSubject" data-id="${esc(s.id)}">Delete</button></div>
+        <button class="ghost" data-act="renSubject" data-id="${esc(s.id)}">${icon('edit')}Rename</button>
+        <button class="ghost danger" data-act="delSubject" data-id="${esc(s.id)}">${icon('delete')}Delete</button></div>
         ${s.units.map(u => `<div class="task"><div class="grow">${esc(u.name)}</div>
-          <button class="ghost" data-act="renUnit" data-id="${esc(u.id)}" data-sub="${esc(s.id)}">Rename</button>
-          <button class="ghost danger" data-act="delUnit" data-id="${esc(u.id)}" data-sub="${esc(s.id)}">Delete</button></div>`).join('')}
-        <button class="ghost" data-act="addUnit" data-sub="${esc(s.id)}">+ Add unit</button></div>`;
+          <button class="ghost" data-act="renUnit" data-id="${esc(u.id)}" data-sub="${esc(s.id)}">${icon('edit')}Rename</button>
+          <button class="ghost danger" data-act="delUnit" data-id="${esc(u.id)}" data-sub="${esc(s.id)}">${icon('delete')}Delete</button></div>`).join('')}
+        <button class="ghost" data-act="addUnit" data-sub="${esc(s.id)}">${icon('add')}Add unit</button></div>`;
     }
-    return h + `<button class="primary wide" data-act="addSubject">+ Add subject</button>
+    return h + `<button class="primary wide" data-act="addSubject">${icon('add')}Add subject</button>
       <h2>Backup</h2><div class="card"><div class="muted">Your data lives only in this browser. Export regularly.</div>
-      <button class="wide" data-act="export">⬇️ Export (download JSON)</button>
-      <button class="wide" data-act="import">⬆️ Import (restore from file)</button>
-      <button class="wide danger" data-act="reset">♻️ Reset to default data</button></div>`;
+      <button class="wide" data-act="export">${icon('export')}Export (download JSON)</button>
+      <button class="wide" data-act="import">${icon('import')}Import (restore from file)</button>
+      <button class="wide danger" data-act="reset">${icon('reset')}Reset to default data</button></div>`;
   }
 };
 
@@ -340,14 +368,15 @@ function applyChrome() {
   const dark = data.theme === 'dark' || (data.theme === 'auto' && darkQuery.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  $('meta[name=theme-color]').content = dark ? '#0f1117' : '#4f46e5';
+  $('meta[name=theme-color]').content = dark ? '#0f1117' : '#1d4ed8';
+  $('#themebtn').innerHTML = icon(dark ? 'sun' : 'moon');
   $('#apptitle').textContent = document.title = data.title || 'Exam Tracker';
 }
 function render() {
   applyChrome();
   $('#main').innerHTML = views[tab]();
-  $('#nav').innerHTML = TABS.map(([id,icon,label]) =>
-    `<button data-tab="${id}" ${id===tab?'aria-current="page"':''}><span>${icon}</span>${label}</button>`).join('');
+  $('#nav').innerHTML = TABS.map(([id,label]) =>
+    `<button data-tab="${id}" ${id===tab?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('');
 }
 
 /* ---------- forms ---------- */
@@ -554,29 +583,11 @@ setInterval(refresh, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 addEventListener('storage', ev => { if (ev.key === KEY) { data = load(); render(); } });
 
-/* ---------- home screen icon, install and offline support ---------- */
-(function install() {
-  const icon = size => {
-    const c = Object.assign(document.createElement('canvas'), {width:size, height:size}), x = c.getContext('2d');
-    x.fillStyle = '#4f46e5'; x.fillRect(0,0,size,size);
-    x.strokeStyle = '#fff'; x.lineWidth = size*.09; x.lineCap = x.lineJoin = 'round';
-    x.beginPath(); x.moveTo(size*.27,size*.52); x.lineTo(size*.44,size*.69); x.lineTo(size*.74,size*.34); x.stroke();
-    return c.toDataURL('image/png');
-  };
-  const link = (rel, href) => document.head.append(Object.assign(document.createElement('link'), {rel, href}));
-  const big = icon(512), small = icon(192);
-  link('icon', small); link('apple-touch-icon', small);
-  if (!location.protocol.startsWith('http')) return;
-  const url = location.href.split(/[?#]/)[0];
-  link('manifest', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify({
-    name: data.title, short_name: data.title.slice(0,12), start_url: url, scope: new URL('.', url).href,
-    display: 'standalone', background_color: '#0f1117', theme_color: '#4f46e5',
-    icons: [{src:small, sizes:'192x192', type:'image/png'}, {src:big, sizes:'512x512', type:'image/png'}]
-  })));
-  /* sw.js is optional. It is only needed so a hosted copy opens with no internet. */
+/* ---------- install and offline support ---------- */
+if (location.protocol.startsWith('http')) {
   navigator.serviceWorker?.register('sw.js').catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
-})();
+}
 
 render();
 if (loadError) toast(loadError);
