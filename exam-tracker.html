@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Exam Tracker">
+<title>Exam Tracker</title>
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--text:#171a2b;--muted:#626880;--line:#e2e4ef;--accent:#4f46e5;--on:#fff;--soft:#eceafd;--ok:#15803d;--warn:#b45309;--bad:#c02626}
+:root[data-theme=dark]{--bg:#0f1117;--card:#191c26;--text:#eceef6;--muted:#9aa0b8;--line:#2b3040;--accent:#8b83ff;--on:#11121a;--soft:#262449;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.wrap{max-width:640px;margin:0 auto}
+header .wrap{display:flex;align-items:center;gap:10px}
+h1{font-size:1.15rem;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{padding:4px 14px 16px}
+h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 2px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;overflow-wrap:anywhere}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted);font-size:.85rem}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;min-width:40px;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button.danger{color:var(--bad)}
+button.ghost{border:0;background:none;padding:4px 8px;color:var(--muted)}
+button:disabled{opacity:.3;cursor:default}
+.wide{width:100%;margin-top:4px}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:42px}
+textarea{min-height:110px;resize:vertical}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--accent)}
+.task{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.task:first-child{border-top:0}
+.task.done .title{text-decoration:line-through;color:var(--muted)}
+.title{font-weight:600}
+.tag{display:inline-block;font-size:.72rem;border-radius:99px;padding:1px 8px;background:var(--soft);margin-left:6px;font-weight:600;vertical-align:1px}
+.tag.exam{background:var(--bad);color:var(--card);margin:0 6px 0 0}
+.actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px}
+.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:.8rem;border:1px solid var(--line);border-radius:8px;padding:2px 8px}
+.chip.done{border-color:var(--ok);color:var(--ok)}
+.chip.none{border-style:dashed;color:var(--muted)}
+.big{font-size:1.9rem;font-weight:700;line-height:1.1}
+.count{text-align:right;font-weight:700;color:var(--accent);white-space:nowrap}
+.day.past{opacity:.6}
+.day.today{border-color:var(--accent);border-width:2px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav .wrap{display:flex}
+nav button{flex:1;min-width:0;border:0;background:none;border-radius:0;min-height:60px;padding:4px 0;font-size:.72rem;color:var(--muted)}
+nav button span{display:block;font-size:1.25rem;line-height:1.3}
+nav button[aria-current=page]{color:var(--accent);font-weight:700}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);width:min(440px,calc(100vw - 24px));max-height:90vh;padding:16px;overflow:auto}
+dialog::backdrop{background:#0008}
+dialog h3{margin:0}
+.err{color:var(--bad);margin:10px 0 0;font-size:.9rem}
+.err:empty{display:none}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0;color:var(--text)}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:.9rem;width:max-content;max-width:90vw;z-index:9}
+#toast:empty{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1 id="apptitle"></h1><button id="themebtn" aria-label="Toggle dark mode">🌓</button></div></header>
+<main class="wrap" id="main"></main>
+<nav><div class="wrap" id="nav"></div></nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+const KEY = 'examTracker.v1';
+const TABS = [['today','📌','Today'],['timetable','🗓️','Timetable'],['progress','📈','Progress'],['exams','⏳','Exams'],['settings','⚙️','Settings']];
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today = () => ymd(new Date());
+const parseDate = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const fmtDate = s => parseDate(s).toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', year:'numeric'});
+const fmtTime = t => { if (!t) return ''; const [h,m] = t.split(':').map(Number); return `${h%12||12}${m?':'+String(m).padStart(2,'0'):''} ${h<12?'AM':'PM'}`; };
+
+/* ---------- default data ---------- */
+function defaults() {
+  const subjects = ['C','FCO','DBMS','JAVA','WTP'].map(n => ({
+    id: 's_'+n, name: n, units: [1,2,3,4,5].map(i => ({id: `u_${n}_${i}`, name: 'Unit '+i}))
+  }));
+  const tasks = [];
+  const add = (date, slot, sub, units, type='study', note='') => tasks.push({
+    id: 't'+tasks.length, date, slot, subjectId: sub ? 's_'+sub : '',
+    unitIds: units.map(i => `u_${sub}_${i}`), type, note, done: false
+  });
+  const M='Morning', A='Afternoon', E='Evening', AM='6:00–9:30 AM', PM='After 4 PM', all=[1,2,3,4,5];
+  add('2026-12-27',M,'C',[1]);   add('2026-12-27',A,'C',[2,3]);    add('2026-12-27',E,'FCO',[1]);  add('2026-12-27',E,'WTP',[1]);
+  add('2026-12-28',M,'C',[4,5]); add('2026-12-28',A,'FCO',[2,3]);  add('2026-12-28',E,'DBMS',[1]);
+  add('2026-12-29',M,'FCO',[4,5]); add('2026-12-29',A,'DBMS',[2,3]); add('2026-12-29',E,'JAVA',[1]);
+  add('2026-12-30',M,'DBMS',[4,5]); add('2026-12-30',A,'JAVA',[2,3]); add('2026-12-30',E,'WTP',[2]);
+  add('2026-12-31',M,'JAVA',[4,5]); add('2026-12-31',A,'WTP',[3,4,5]); add('2026-12-31',E,'C',[],'revision','Full revision');
+  const R='revision';
+  add('2027-01-01',AM,'C',all,R);     add('2027-01-01',PM,'FCO',all,R);
+  add('2027-01-02',AM,'FCO',all,R);   add('2027-01-02',PM,'DBMS',all,R);
+  add('2027-01-03',M,'DBMS',[1,2,3],R); add('2027-01-03','10 AM–1 PM','DBMS',[4,5],R); add('2027-01-03',PM,'JAVA',all,R);
+  add('2027-01-04',AM,'DBMS',all,R);  add('2027-01-04',PM,'JAVA',all,R);
+  add('2027-01-05',AM,'JAVA',all,R);  add('2027-01-05',PM,'WTP',all,R);
+  add('2027-01-06',AM,'WTP',all,R);   add('2027-01-06',PM,'',[],'rest','Exams over. Rest!');
+  const exams = [['C','2027-01-01'],['FCO','2027-01-02'],['DBMS','2027-01-04'],['JAVA','2027-01-05'],['WTP','2027-01-06']]
+    .map(([n,date]) => ({id:'e_'+n, subjectId:'s_'+n, date, start:'10:00', end:'13:00'}));
+  const routine = [
+    ['6:00–7:30 AM','Revise Units 1, 2'],['7:30 AM','Breakfast'],['8:00–9:00 AM','Revise Units 3–5'],['9:00 AM','Travel'],
+    ['10:00 AM–1:00 PM','Exam'],['1:00–4:00 PM','Rest'],['4:00–5:30 PM','Next subject: Units 1, 2'],['5:30 PM','Break'],
+    ['6:00–7:30 PM','Next subject: Units 3, 4'],['7:30 PM','Dinner'],['8:00–9:00 PM','Next subject: Unit 5'],['10:00 PM','Sleep']
+  ].map(([time,text],i) => ({id:'r'+i, time, text}));
+  return {app:'exam-tracker', version:1, name:'', title:'Exam Tracker', notes:'', theme:'auto', subjects, tasks, exams, routine};
+}
+
+/* Turns any parsed JSON into a safe, complete data object. Throws if it is not a backup. */
+function normalize(raw) {
+  if (!raw || raw.app !== 'exam-tracker' || !['subjects','tasks','exams','routine'].every(k => Array.isArray(raw[k])))
+    throw new Error('Not an Exam Tracker backup file');
+  const str = (v, d='') => typeof v === 'string' ? v : d;
+  const date = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : today();
+  const time = v => /^\d{2}:\d{2}$/.test(v) ? v : '';
+  const obj = a => a.filter(x => x && typeof x === 'object');
+  return {
+    app:'exam-tracker', version:1,
+    name: str(raw.name), title: str(raw.title, 'Exam Tracker'), notes: str(raw.notes),
+    theme: ['auto','light','dark'].includes(raw.theme) ? raw.theme : 'auto',
+    subjects: obj(raw.subjects).map(s => ({id:str(s.id)||uid(), name:str(s.name,'Subject'),
+      units: obj(Array.isArray(s.units) ? s.units : []).map(u => ({id:str(u.id)||uid(), name:str(u.name,'Unit')}))})),
+    tasks: obj(raw.tasks).map(t => ({id:str(t.id)||uid(), date:date(t.date), slot:str(t.slot), subjectId:str(t.subjectId),
+      unitIds: Array.isArray(t.unitIds) ? t.unitIds.filter(x => typeof x === 'string') : [],
+      type: ['study','revision','rest'].includes(t.type) ? t.type : 'study', note:str(t.note), done: t.done === true})),
+    exams: obj(raw.exams).map(e => ({id:str(e.id)||uid(), subjectId:str(e.subjectId), date:date(e.date), start:time(e.start), end:time(e.end)})),
+    routine: obj(raw.routine).map(r => ({id:str(r.id)||uid(), time:str(r.time), text:str(r.text)}))
+  };
+}
+
+/* ---------- storage ---------- */
+let loadError = '';
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch { loadError = 'Storage is blocked: changes will not be saved.'; }
+  if (!raw) return defaults();
+  try { return normalize(JSON.parse(raw)); }
+  catch {
+    try { localStorage.setItem(KEY+'.damaged', raw); } catch {}
+    loadError = 'Saved data was unreadable. Defaults loaded; a copy of the old data was kept.';
+    return defaults();
+  }
+}
+let data = load();
+let tab = 'today';
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch { toast('⚠️ Could not save. Export a backup now.'); }
+}
+function commit() { save(); render(); }
+
+let toastTimer;
+function toast(msg) {
+  $('#toast').textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').textContent = '', 3500);
+}
+
+/* ---------- lookups and progress ---------- */
+const subject = id => data.subjects.find(s => s.id === id);
+const subName = id => subject(id)?.name ?? '';
+const shortUnit = n => n.replace(/^Unit\s+(\d+)$/i, 'U$1');
+function unitLabels(t) {
+  return (subject(t.subjectId)?.units ?? []).filter(u => t.unitIds.includes(u.id)).map(u => shortUnit(u.name)).join(', ');
+}
+/* A unit is done when it has study tasks and all of them are ticked. Revision never counts. */
+function unitState(unitId) {
+  const list = data.tasks.filter(t => t.type === 'study' && t.unitIds.includes(unitId));
+  if (!list.length) return 'none';
+  return list.every(t => t.done) ? 'done' : 'todo';
+}
+function progress(subjects) {
+  const units = subjects.flatMap(s => s.units);
+  const done = units.filter(u => unitState(u.id) === 'done').length;
+  return {done, total: units.length, pct: units.length ? Math.round(done*100/units.length) : 0};
+}
+const bar = p => `<div class="bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.pct}%"></i></div>`;
+
+/* ---------- ordering ---------- */
+function slotRank(slot) {
+  const s = slot.toLowerCase();
+  const m = s.match(/(\d{1,2})(?::(\d{2}))?/);
+  if (!m) return s.includes('morning') ? 6 : s.includes('afternoon') ? 12 : s.includes('evening') ? 17 : s.includes('night') ? 20 : 24;
+  let h = +m[1];
+  const half = s.slice(m.index).match(/[ap]\.?m/);
+  if (half) h = h % 12 + (half[0][0] === 'p' ? 12 : 0);
+  else if (h < 6) h += 12;
+  return h + (+m[2] || 0) / 60;
+}
+/* Puts a task after the last task of the same day that is not later than it. */
+function place(task) {
+  const r = slotRank(task.slot);
+  let at = data.tasks.findIndex(t => t.date === task.date && slotRank(t.slot) > r);
+  if (at < 0) at = data.tasks.length;
+  data.tasks.splice(at, 0, task);
+}
+const tasksOn = date => data.tasks.filter(t => t.date === date);
+const sortedExams = () => [...data.exams].sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
+
+function examStatus(e) {
+  const now = new Date();
+  const start = new Date(`${e.date}T${e.start || '00:00'}`);
+  const end = new Date(`${e.date}T${e.end || '23:59'}`);
+  const days = Math.round((parseDate(e.date) - parseDate(today())) / 864e5);
+  if (now > end) return {over:true, text:'Done'};
+  if (now >= start && e.start) return {text:'Now'};
+  if (days === 0) {
+    const mins = Math.ceil((start - now) / 6e4);
+    return {text: e.start ? `Today, ${Math.floor(mins/60)}h ${mins%60}m` : 'Today'};
+  }
+  return {text: days === 1 ? 'Tomorrow' : `${days} days`};
+}
+
+/* ---------- views ---------- */
+function taskHTML(t, opts={}) {
+  const head = [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ');
+  const title = head || t.note || (t.type === 'rest' ? 'Rest' : 'Task');
+  const sub = [opts.showDate ? fmtDate(t.date) : '', t.slot, head ? t.note : ''].filter(Boolean).join(' · ');
+  const tag = t.type === 'study' ? '' : `<span class="tag">${t.type === 'rest' ? 'Rest' : 'Revision'}</span>`;
+  return `<div class="task ${t.done?'done':''}">
+    <input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(title)}">
+    <div class="grow"><div class="title">${esc(title)}${tag}</div><div class="muted">${esc(sub)}</div>
+    ${opts.edit ? `<div class="actions">
+      <button class="ghost" data-act="up" data-id="${esc(t.id)}" ${opts.first?'disabled':''} aria-label="Move up">▲</button>
+      <button class="ghost" data-act="down" data-id="${esc(t.id)}" ${opts.last?'disabled':''} aria-label="Move down">▼</button>
+      <button class="ghost" data-act="editTask" data-id="${esc(t.id)}">Edit / Move</button>
+      <button class="ghost danger" data-act="delTask" data-id="${esc(t.id)}">Delete</button></div>` : ''}
+    </div></div>`;
+}
+const examLine = e => `<div class="task"><div class="grow"><span class="tag exam">EXAM</span><b>${esc(subName(e.subjectId))}</b> <span class="muted">${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</span></div></div>`;
+
+const views = {
+  today() {
+    const d = today();
+    const list = tasksOn(d), exams = data.exams.filter(e => e.date === d);
+    const pending = data.tasks.filter(t => !t.done && t.date < d && t.type !== 'rest').sort((a,b) => a.date.localeCompare(b.date));
+    const next = sortedExams().find(e => !examStatus(e).over);
+    const p = progress(data.subjects);
+    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')} · ${fmtDate(d)}</h2>
+      <div class="card"><div class="row"><div class="grow"><div class="big">${p.pct}%</div><div class="muted">${p.done} of ${p.total} units studied</div></div>
+      ${next ? `<div class="count">${esc(subName(next.subjectId))} exam<br>${examStatus(next).text}</div>` : ''}</div>${bar(p)}</div>`;
+    h += `<h2>Today's tasks (${list.filter(t=>t.done).length}/${list.length} done)</h2><div class="card">${
+      exams.map(examLine).join('') + list.map(t => taskHTML(t)).join('') || '<div class="muted">Nothing planned for today.</div>'}</div>
+      <button class="primary wide" data-act="addTask" data-date="${d}">+ Add task for today</button>`;
+    h += `<h2>Pending from earlier (${pending.length})</h2><div class="card">${
+      pending.map(t => taskHTML(t, {showDate:true})).join('') || '<div class="muted">You are all caught up 🎉</div>'}</div>`;
+    if (data.notes.trim()) h += `<h2>Notes</h2><div class="card" style="white-space:pre-wrap">${esc(data.notes)}</div>`;
+    return h;
+  },
+
+  timetable() {
+    const d = today();
+    const dates = [...new Set([...data.tasks, ...data.exams].map(x => x.date))].sort();
+    let h = `<h2>Study plan</h2><button class="primary wide" data-act="addTask" data-date="${d}">+ Add task</button>`;
+    for (const date of dates) {
+      const list = tasksOn(date);
+      h += `<h2>${fmtDate(date)}${date === d ? ' · Today' : ''}</h2><div class="card day ${date<d?'past':date===d?'today':''}" data-day="${date}">${
+        data.exams.filter(e => e.date === date).map(examLine).join('')}${
+        list.map((t,i) => taskHTML(t, {edit:true, first:i===0, last:i===list.length-1})).join('')}
+        <button class="ghost" data-act="addTask" data-date="${date}">+ Add to this day</button></div>`;
+    }
+    return h;
+  },
+
+  progress() {
+    const p = progress(data.subjects);
+    const count = type => { const l = data.tasks.filter(t => t.type === type); return `${l.filter(t=>t.done).length} / ${l.length}`; };
+    let h = `<h2>Overall</h2><div class="card"><div class="big">${p.pct}%</div><div class="muted">${p.done} of ${p.total} units</div>${bar(p)}
+      <div class="muted">Study tasks: ${count('study')} · Revision tasks: ${count('revision')} (revision does not count toward units)</div></div><h2>By subject</h2>`;
+    for (const s of data.subjects) {
+      const q = progress([s]);
+      h += `<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b><span class="muted">${q.done}/${q.total} · ${q.pct}%</span></div>${bar(q)}
+        <div class="chips">${s.units.map(u => { const st = unitState(u.id); return `<span class="chip ${st}">${st==='done'?'✓ ':''}${esc(u.name)}</span>`; }).join('')}</div></div>`;
+    }
+    return h + '<div class="muted">A unit is done when all its study tasks are ticked. A dashed unit has no study task yet.</div>';
+  },
+
+  exams() {
+    let h = '<h2>Countdown</h2>';
+    for (const e of sortedExams()) {
+      h += `<div class="card"><div class="row"><div class="grow"><b>${esc(subName(e.subjectId) || 'Exam')}</b>
+        <div class="muted">${fmtDate(e.date)}<br>${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</div></div>
+        <div class="count">${examStatus(e).text}</div></div>
+        <div class="actions"><button class="ghost" data-act="editExam" data-id="${esc(e.id)}">Edit</button>
+        <button class="ghost danger" data-act="delExam" data-id="${esc(e.id)}">Delete</button></div></div>`;
+    }
+    h += '<button class="primary wide" data-act="addExam">+ Add exam</button><h2>Daily routine (exam day)</h2><div class="card">';
+    data.routine.forEach((r,i) => {
+      h += `<div class="task"><div class="grow"><div class="title">${esc(r.text)}</div><div class="muted">${esc(r.time)}</div>
+        <div class="actions"><button class="ghost" data-act="rUp" data-id="${esc(r.id)}" ${i?'':'disabled'} aria-label="Move up">▲</button>
+        <button class="ghost" data-act="rDown" data-id="${esc(r.id)}" ${i<data.routine.length-1?'':'disabled'} aria-label="Move down">▼</button>
+        <button class="ghost" data-act="editRoutine" data-id="${esc(r.id)}">Edit</button>
+        <button class="ghost danger" data-act="delRoutine" data-id="${esc(r.id)}">Delete</button></div></div></div>`;
+    });
+    return h + '<button class="ghost" data-act="addRoutine">+ Add routine step</button></div>';
+  },
+
+  settings() {
+    let h = `<h2>Profile</h2><div class="card">
+      <label for="f_name">My name</label><input type="text" id="f_name" data-field="name" value="${esc(data.name)}" placeholder="Your name">
+      <label for="f_title">App title</label><input type="text" id="f_title" data-field="title" value="${esc(data.title)}">
+      <label for="f_notes">Notes</label><textarea id="f_notes" data-field="notes" placeholder="Anything you want to remember">${esc(data.notes)}</textarea>
+      <label for="f_theme">Theme</label><select id="f_theme" data-field="theme">${[['auto','Follow phone'],['light','Light'],['dark','Dark']]
+        .map(([v,l]) => `<option value="${v}" ${data.theme===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <h2>Subjects and units</h2>`;
+    for (const s of data.subjects) {
+      h += `<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b>
+        <button class="ghost" data-act="renSubject" data-id="${esc(s.id)}">Rename</button>
+        <button class="ghost danger" data-act="delSubject" data-id="${esc(s.id)}">Delete</button></div>
+        ${s.units.map(u => `<div class="task"><div class="grow">${esc(u.name)}</div>
+          <button class="ghost" data-act="renUnit" data-id="${esc(u.id)}" data-sub="${esc(s.id)}">Rename</button>
+          <button class="ghost danger" data-act="delUnit" data-id="${esc(u.id)}" data-sub="${esc(s.id)}">Delete</button></div>`).join('')}
+        <button class="ghost" data-act="addUnit" data-sub="${esc(s.id)}">+ Add unit</button></div>`;
+    }
+    return h + `<button class="primary wide" data-act="addSubject">+ Add subject</button>
+      <h2>Backup</h2><div class="card"><div class="muted">Your data lives only in this browser. Export regularly.</div>
+      <button class="wide" data-act="export">⬇️ Export (download JSON)</button>
+      <button class="wide" data-act="import">⬆️ Import (restore from file)</button>
+      <button class="wide danger" data-act="reset">♻️ Reset to default data</button></div>`;
+  }
+};
+
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+function applyChrome() {
+  const dark = data.theme === 'dark' || (data.theme === 'auto' && darkQuery.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  $('meta[name=theme-color]').content = dark ? '#0f1117' : '#4f46e5';
+  $('#apptitle').textContent = document.title = data.title || 'Exam Tracker';
+}
+function render() {
+  applyChrome();
+  $('#main').innerHTML = views[tab]();
+  $('#nav').innerHTML = TABS.map(([id,icon,label]) =>
+    `<button data-tab="${id}" ${id===tab?'aria-current="page"':''}><span>${icon}</span>${label}</button>`).join('');
+}
+
+/* ---------- forms ---------- */
+/* onSave reads the form and returns an error message to keep the dialog open. */
+function openForm(title, body, onSave) {
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form><h3>${esc(title)}</h3>${body}
+    <p class="err" role="alert"></p>
+    <div class="row" style="margin-top:16px"><button type="button" class="grow" data-cancel>Cancel</button><button class="primary grow">Save</button></div></form>`;
+  const form = dlg.querySelector('form');
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const err = onSave(form.elements);
+    if (err) { const p = form.querySelector('.err'); p.textContent = err; p.scrollIntoView({block:'nearest'}); return; }
+    dlg.close(); commit();
+  };
+  dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+  dlg.showModal();
+  return form;
+}
+const field = (label, name, value, type='text', extra='') =>
+  `<label for="m_${name}">${label}</label><input type="${type}" id="m_${name}" name="${name}" value="${esc(value)}" ${extra}>`;
+const subjectSelect = (value, allowNone) =>
+  `<label for="m_subject">Subject</label><select id="m_subject" name="subject">${allowNone ? '<option value="">— none —</option>' : ''}${
+    data.subjects.map(s => `<option value="${esc(s.id)}" ${s.id===value?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`;
+
+function taskForm(task, date) {
+  const t = task ?? {date, slot:'Morning', subjectId:data.subjects[0]?.id ?? '', unitIds:[], type:'study', note:''};
+  const form = openForm(task ? 'Edit / move task' : 'Add task', `
+    ${field('Date','date',t.date,'date','required')}
+    ${field('Time slot','slot',t.slot,'text','list="slots" autocomplete="off" placeholder="Morning, 4–6 PM …"')}
+    <datalist id="slots">${['Morning','Afternoon','Evening','6:00–9:30 AM','10 AM–1 PM','After 4 PM'].map(s=>`<option value="${s}">`).join('')}</datalist>
+    <label for="m_type">Type</label><select id="m_type" name="type">${[['study','Study (counts toward progress)'],['revision','Revision'],['rest','Rest / other']]
+      .map(([v,l]) => `<option value="${v}" ${t.type===v?'selected':''}>${l}</option>`).join('')}</select>
+    ${subjectSelect(t.subjectId, true)}
+    <label>Units</label><div class="checks" id="unitbox"></div>
+    ${field('Note (optional)','note',t.note)}`,
+  f => {
+    if (!f.date.value) return 'Choose a date';
+    const next = {id: task?.id ?? uid(), date: f.date.value, slot: f.slot.value.trim(), type: f.type.value,
+      subjectId: f.subject.value, note: f.note.value.trim(), done: task?.done ?? false,
+      unitIds: [...form.querySelectorAll('[name=unit]:checked')].map(c => c.value)};
+    if (next.type === 'study' && !next.subjectId) return 'A study task needs a subject';
+    if (!next.subjectId && !next.note && next.type !== 'rest') return 'Choose a subject or write a note';
+    const i = data.tasks.findIndex(x => x.id === next.id);
+    if (i >= 0 && data.tasks[i].date === next.date && data.tasks[i].slot === next.slot) data.tasks[i] = next;
+    else { if (i >= 0) data.tasks.splice(i, 1); place(next); }
+  });
+  const fill = () => {
+    const units = subject(form.elements.subject.value)?.units ?? [];
+    form.querySelector('#unitbox').innerHTML = units.map(u =>
+      `<label><input type="checkbox" name="unit" value="${esc(u.id)}" ${t.unitIds.includes(u.id)?'checked':''}>${esc(u.name)}</label>`).join('')
+      || '<span class="muted">No units</span>';
+  };
+  form.elements.subject.onchange = fill;
+  fill();
+}
+
+function examForm(exam) {
+  if (!data.subjects.length) return toast('Add a subject first');
+  const e = exam ?? {subjectId:data.subjects[0].id, date:today(), start:'10:00', end:'13:00'};
+  openForm(exam ? 'Edit exam' : 'Add exam',
+    subjectSelect(e.subjectId) + field('Date','date',e.date,'date','required') +
+    field('Start time','start',e.start,'time') + field('End time','end',e.end,'time'),
+  f => {
+    if (!f.date.value) return 'Choose a date';
+    if (f.start.value && f.end.value && f.end.value <= f.start.value) return 'End time must be after start time';
+    const next = {id: exam?.id ?? uid(), subjectId:f.subject.value, date:f.date.value, start:f.start.value, end:f.end.value};
+    if (exam) data.exams[data.exams.findIndex(x => x.id === exam.id)] = next; else data.exams.push(next);
+  });
+}
+
+function routineForm(item) {
+  openForm(item ? 'Edit routine step' : 'Add routine step',
+    field('Time','time',item?.time ?? '') + field('Activity','text',item?.text ?? '','text','required'),
+  f => {
+    const text = f.text.value.trim(), time = f.time.value.trim();
+    if (!text) return 'Write the activity';
+    if (item) Object.assign(item, {time, text}); else data.routine.push({id:uid(), time, text});
+  });
+}
+
+function nameForm(title, value, apply) {
+  openForm(title, field('Name','name',value,'text','required autocomplete="off"'), f => {
+    const v = f.name.value.trim();
+    if (!v) return 'Enter a name';
+    apply(v);
+  });
+}
+
+function swap(list, i, j) { if (i >= 0 && j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; commit(); } }
+function moveTask(id, dir) {
+  const t = data.tasks.find(x => x.id === id);
+  const day = tasksOn(t.date), other = day[day.indexOf(t) + dir];
+  if (other) swap(data.tasks, data.tasks.indexOf(t), data.tasks.indexOf(other));
+}
+const plural = (n, w) => `${n} ${w}${n===1?'':'s'}`;
+
+/* ---------- actions ---------- */
+const actions = {
+  addTask: el => taskForm(null, el.dataset.date),
+  editTask: el => taskForm(data.tasks.find(t => t.id === el.dataset.id)),
+  delTask: el => { if (confirm('Delete this task?')) { data.tasks = data.tasks.filter(t => t.id !== el.dataset.id); commit(); } },
+  up: el => moveTask(el.dataset.id, -1),
+  down: el => moveTask(el.dataset.id, 1),
+  addExam: () => examForm(),
+  editExam: el => examForm(data.exams.find(e => e.id === el.dataset.id)),
+  delExam: el => { if (confirm('Delete this exam?')) { data.exams = data.exams.filter(e => e.id !== el.dataset.id); commit(); } },
+  addRoutine: () => routineForm(),
+  editRoutine: el => routineForm(data.routine.find(r => r.id === el.dataset.id)),
+  delRoutine: el => { if (confirm('Delete this routine step?')) { data.routine = data.routine.filter(r => r.id !== el.dataset.id); commit(); } },
+  rUp: el => { const i = data.routine.findIndex(r => r.id === el.dataset.id); swap(data.routine, i, i-1); },
+  rDown: el => { const i = data.routine.findIndex(r => r.id === el.dataset.id); swap(data.routine, i, i+1); },
+
+  addSubject: () => openForm('Add subject',
+    field('Subject name','name','','text','required autocomplete="off"') + field('Number of units','count',5,'number','min="0" max="30"'),
+    f => {
+      const name = f.name.value.trim();
+      if (!name) return 'Enter a name';
+      const n = Math.min(30, Math.max(0, parseInt(f.count.value, 10) || 0));
+      data.subjects.push({id:uid(), name, units: Array.from({length:n}, (_,i) => ({id:uid(), name:'Unit '+(i+1)}))});
+    }),
+  renSubject: el => { const s = subject(el.dataset.id); nameForm('Rename subject', s.name, v => s.name = v); },
+  delSubject: el => {
+    const id = el.dataset.id;
+    const nt = data.tasks.filter(t => t.subjectId === id).length, ne = data.exams.filter(e => e.subjectId === id).length;
+    if (!confirm(`Delete subject "${subName(id)}"?\n\nThis also deletes its units, ${plural(nt,'task')} and ${plural(ne,'exam')}.`)) return;
+    data.subjects = data.subjects.filter(s => s.id !== id);
+    data.tasks = data.tasks.filter(t => t.subjectId !== id);
+    data.exams = data.exams.filter(e => e.subjectId !== id);
+    commit();
+  },
+  addUnit: el => { const s = subject(el.dataset.sub); nameForm('Add unit to '+s.name, 'Unit '+(s.units.length+1), v => s.units.push({id:uid(), name:v})); },
+  renUnit: el => { const u = subject(el.dataset.sub).units.find(u => u.id === el.dataset.id); nameForm('Rename unit', u.name, v => u.name = v); },
+  delUnit: el => {
+    const s = subject(el.dataset.sub), id = el.dataset.id, u = s.units.find(u => u.id === id);
+    const n = data.tasks.filter(t => t.unitIds.includes(id)).length;
+    if (!confirm(`Delete "${u.name}" from ${s.name}?${n ? `\n\nIt will be removed from ${plural(n,'task')}. Tasks left with no unit and no note are deleted.` : ''}`)) return;
+    s.units = s.units.filter(x => x.id !== id);
+    data.tasks = data.tasks.filter(t => {
+      if (!t.unitIds.includes(id)) return true;
+      t.unitIds = t.unitIds.filter(x => x !== id);
+      return t.unitIds.length > 0 || !!t.note;
+    });
+    commit();
+  },
+
+  export: () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
+    const a = Object.assign(document.createElement('a'), {href:url, download:`exam-tracker-backup-${today()}.json`});
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    toast('Backup file downloaded');
+  },
+  import: () => $('#file').click(),
+  reset: () => {
+    if (!confirm('Reset everything to the default data?\n\nAll your edits and ticks will be lost. Export first if unsure.')) return;
+    data = defaults(); commit(); toast('Reset done');
+  }
+};
+
+$('#file').onchange = async ev => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  let next;
+  try { next = normalize(JSON.parse(await file.text())); }
+  catch { return toast('That is not a valid Exam Tracker backup'); }
+  if (!confirm('Replace all current data with this backup?')) return;
+  data = next; commit(); toast('Data restored');
+};
+
+document.addEventListener('click', ev => {
+  const nav = ev.target.closest('[data-tab]');
+  if (nav) { tab = nav.dataset.tab; render(); scrollTo(0,0); return; }
+  const el = ev.target.closest('[data-act]');
+  if (el) actions[el.dataset.act](el);
+});
+document.addEventListener('change', ev => {
+  const id = ev.target.dataset.check;
+  if (id) {
+    const t = data.tasks.find(t => t.id === id);
+    t.done = ev.target.checked;
+    commit();
+  }
+  if (ev.target.dataset.field === 'theme') { data.theme = ev.target.value; save(); applyChrome(); }
+});
+/* Text fields save on every keystroke, without redrawing (keeps the keyboard open). */
+document.addEventListener('input', ev => {
+  const f = ev.target.dataset.field;
+  if (f && f !== 'theme') { data[f] = ev.target.value; save(); applyChrome(); }
+});
+$('#themebtn').onclick = () => {
+  data.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  commit();
+};
+darkQuery.addEventListener('change', applyChrome);
+
+/* Refresh countdowns and the date, unless the user is typing. */
+function refresh() {
+  if (!$('#dlg').open && !document.activeElement?.matches('input[type=text],textarea,select')) render();
+}
+setInterval(refresh, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+addEventListener('storage', ev => { if (ev.key === KEY) { data = load(); render(); } });
+
+/* ---------- home screen icon, install and offline support ---------- */
+(function install() {
+  const icon = size => {
+    const c = Object.assign(document.createElement('canvas'), {width:size, height:size}), x = c.getContext('2d');
+    x.fillStyle = '#4f46e5'; x.fillRect(0,0,size,size);
+    x.strokeStyle = '#fff'; x.lineWidth = size*.09; x.lineCap = x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(size*.27,size*.52); x.lineTo(size*.44,size*.69); x.lineTo(size*.74,size*.34); x.stroke();
+    return c.toDataURL('image/png');
+  };
+  const link = (rel, href) => document.head.append(Object.assign(document.createElement('link'), {rel, href}));
+  const big = icon(512), small = icon(192);
+  link('icon', small); link('apple-touch-icon', small);
+  if (!location.protocol.startsWith('http')) return;
+  const url = location.href.split(/[?#]/)[0];
+  link('manifest', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify({
+    name: data.title, short_name: data.title.slice(0,12), start_url: url, scope: new URL('.', url).href,
+    display: 'standalone', background_color: '#0f1117', theme_color: '#4f46e5',
+    icons: [{src:small, sizes:'192x192', type:'image/png'}, {src:big, sizes:'512x512', type:'image/png'}]
+  })));
+  /* sw.js is optional. It is only needed so a hosted copy opens with no internet. */
+  navigator.serviceWorker?.register('sw.js').catch(() => {});
+  navigator.storage?.persist?.().catch(() => {});
+})();
+
+render();
+if (loadError) toast(loadError);
+</script>
+</body>
+</html>
