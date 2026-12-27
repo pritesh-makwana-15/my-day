@@ -1,8 +1,8 @@
 // Saves the app on the phone so it opens with no internet. Change VERSION when files change.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'exam-tracker-' + VERSION;
-const APP = 'exam-tracker.html';
-const FILES = [APP, 'manifest.json', 'icons/app-192.png', 'icons/app-512.png',
+const APP = 'index.html';
+const FILES = ['./', APP, 'exam-tracker.html', 'manifest.json', 'icons/app-192.png', 'icons/app-512.png',
   'icons/app-maskable-512.png', 'icons/app-touch-180.png'];
 
 self.addEventListener('install', e => {

@@ -1,8 +1,9 @@
 {
-  "name": "My Planner",
-  "short_name": "My Planner",
+  "id": "/my-day/exam-tracker.html",
+  "name": "My Day",
+  "short_name": "My Day",
   "description": "Daily planner",
-  "start_url": "exam-tracker.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

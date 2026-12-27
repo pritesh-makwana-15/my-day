@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Day">
+<title>My Day</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/app-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/app-touch-180.png">
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--text:#171a2b;--muted:#626880;--line:#e2e4ef;--accent:#4f46e5;--on:#fff;--soft:#eceafd;--ok:#15803d;--warn:#b45309;--bad:#c02626}
+:root[data-theme=dark]{--bg:#0f1117;--card:#191c26;--text:#eceef6;--muted:#9aa0b8;--line:#2b3040;--accent:#8b83ff;--on:#11121a;--soft:#262449;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.wrap{max-width:640px;margin:0 auto}
+header .wrap{display:flex;align-items:center;gap:10px}
+h1{font-size:1.15rem;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{padding:4px 14px 16px}
+h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 2px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;overflow-wrap:anywhere}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted);font-size:.85rem}
+.pre{white-space:pre-wrap}
+button,input,select,textarea{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;min-width:40px;padding:6px 12px;cursor:pointer}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button.danger{color:var(--bad)}
+button.ghost{border:0;background:none;padding:4px 6px;color:var(--muted)}
+button.on{color:var(--accent)}
+button:disabled{opacity:.3;cursor:default}
+.wide{width:100%;margin-top:6px}
+input[type=text],input[type=search],input[type=date],input[type=number],input[type=time],select,textarea{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:42px}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(--accent)}
+.task{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.task:first-child{border-top:0}
+.task.done .title{text-decoration:line-through;color:var(--muted)}
+.title{font-weight:600}
+.sub{display:flex;gap:8px;align-items:center;margin:6px 0 0;color:var(--text);font-size:.95rem}
+.sub input[type=checkbox]{width:20px;height:20px}
+.sub.done span{text-decoration:line-through;color:var(--muted)}
+.tag{display:inline-block;font-size:.72rem;border-radius:99px;padding:1px 8px;background:var(--soft);margin-left:6px;font-weight:600;vertical-align:1px}
+.tag.exam{background:var(--bad);color:var(--card);margin:0 6px 0 0}
+.tag.high{color:var(--bad)}.tag.med{color:var(--warn)}.tag.low{color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.actions{display:flex;flex-wrap:wrap;justify-content:flex-end;font-size:.85rem}
+.actions button.ghost,.row button.ghost{min-width:40px;padding:4px;gap:4px;font-size:.85rem}
+.actions .ic,.row button.ghost .ic{width:18px;height:18px}
+.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chip{font-size:.8rem;border:1px solid var(--line);border-radius:8px;padding:2px 8px}
+.chip .ic{width:14px;height:14px;vertical-align:-2px;margin-right:3px}
+.chip.done{border-color:var(--ok);color:var(--ok)}
+.chip.none{border-style:dashed;color:var(--muted)}
+.big{font-size:1.9rem;font-weight:700;line-height:1.1}
+.count{text-align:right;font-weight:700;color:var(--accent);white-space:nowrap}
+.day.past{opacity:.6}
+.day.today{border-color:var(--accent);border-width:2px}
+.badge{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:#fff;flex:none}
+.link{cursor:pointer}
+.seg{display:flex;gap:6px;margin-top:10px}
+.seg button{flex:1;min-width:0;padding:6px 4px;font-size:.85rem}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.cal button{flex-direction:column;gap:2px;min-width:0;min-height:44px;padding:2px;border-color:transparent;font-size:.9rem}
+.cal button.today{border-color:var(--accent);font-weight:700}
+.cal button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
+.cal .dots{display:flex;gap:2px;height:6px}
+.cal .dots i{width:6px;height:6px;border-radius:50%}
+.cal .on,.cal button.on{background:var(--ok);border-color:var(--ok);color:var(--card)}
+.swatches{display:flex;flex-wrap:wrap;gap:6px}
+.swatches label{margin:0;position:relative}
+.swatches input{position:absolute;opacity:0;width:1px;height:1px}
+.swatches span{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);color:var(--text)}
+.swatches input:checked+span{outline:3px solid var(--text);outline-offset:-3px}
+.banner{border-color:var(--warn)}
+.tag.wip{background:var(--warn);color:var(--card)}
+.task.wip{border-left:4px solid var(--warn);padding-left:8px}
+button.wipbtn{min-height:36px;padding:2px 14px;font-size:.8rem;font-weight:700;color:var(--warn);border-color:var(--warn);margin-right:auto}
+button.wipbtn[aria-pressed=true],.taskbar button[data-v=wip][aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:var(--card)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0 0}
+.facts dt{color:var(--muted);font-size:.85rem}
+.facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.taskbar{position:fixed;left:8px;right:8px;margin:0 auto;max-width:624px;bottom:calc(68px + env(safe-area-inset-bottom));display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;z-index:6}
+.taskbar button{flex:1;min-width:0;flex-direction:column;gap:2px;min-height:58px;padding:4px 2px;font-size:.85rem;font-weight:600}
+.taskbar button[data-v=done][aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:var(--card)}
+body.detail{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+body.detail #toast{bottom:calc(154px + env(safe-area-inset-bottom))}
+body.selecting .taskbar{display:none}
+button.del{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;flex:none;border:0;background:none;color:var(--bad);align-self:flex-start}
+.row>button.del{align-self:center}
+.del .ic{width:22px;height:22px}
+button.del.pick{color:var(--muted)}
+button.del.pick[aria-pressed=true]{color:var(--accent)}
+.subrow{display:flex;align-items:center;gap:4px}
+.subrow .sub{flex:1;min-width:0;margin:0;min-height:44px}
+.chip.has-del{display:inline-flex;align-items:center;padding:0 0 0 8px;min-height:44px}
+.chip.has-del button.del{align-self:center}
+.edit-item{margin-bottom:6px}
+body.selecting input[type=checkbox][data-check],body.selecting input[type=checkbox][data-subcheck],body.selecting input[type=checkbox][data-memocheck],body.selecting input[type=checkbox][data-habit]{opacity:.3;pointer-events:none}
+body.selecting{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+#selbar,#undobar{position:fixed;left:8px;right:8px;margin:0 auto;max-width:624px;bottom:calc(68px + env(safe-area-inset-bottom));background:var(--card);border:2px solid var(--accent);border-radius:14px;padding:8px;z-index:8}
+#selbar .row button{flex:1;min-width:0;padding:6px 2px}
+#undobar{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px}
+#selbar[hidden],#undobar[hidden]{display:none}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav .wrap{display:flex}
+nav button{flex-direction:column;gap:2px;flex:1;min-width:0;border:0;background:none;border-radius:0;min-height:60px;padding:4px 0;font-size:.72rem;color:var(--muted)}
+nav .ic{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--accent);font-weight:700}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);width:min(440px,calc(100vw - 24px));max-height:90vh;padding:16px;overflow:auto}
+dialog::backdrop{background:#0008}
+dialog h3{margin:0}
+.err{color:var(--bad);margin:10px 0 0;font-size:.9rem}
+.err:empty{display:none}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0;color:var(--text)}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:.9rem;width:max-content;max-width:90vw;z-index:9}
+#toast:empty{display:none}
+body.selecting #toast{bottom:calc(190px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<header><div class="wrap"><button id="backbtn" aria-label="Back" hidden></button><h1 id="apptitle">My Day</h1><button id="selectbtn" hidden>Select</button><button id="themebtn" aria-label="Toggle dark mode"></button></div></header>
+<main class="wrap" id="main"><p class="muted">Loading your data…</p></main>
+<nav><div class="wrap" id="nav"></div></nav>
+<dialog id="dlg"></dialog>
+<dialog id="ask"></dialog>
+<div id="selbar" hidden></div>
+<div id="undobar" role="status" hidden></div>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+/* ================= names that must never change (they locate saved data) ================= */
+const OLD_KEY = 'examTracker.v1';       // old localStorage copy: only ever read
+const MOVED = 'myPlanner.movedToDB';    // set once data is safely in IndexedDB
+const DB_NAME = 'myPlanner', STORE = 'kv';
+const VERSION = 2;
+
+/* ================= icons and small helpers ================= */
+const PATHS = {
+  today: '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  projects: '<path d="M3 6h6l2 2h10v11H3z"/>',
+  progress: '<path d="M4 20h16M7 16v-5M12 16V5M17 16v-8"/>',
+  more: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  exams: '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+  settings: '<path d="M19.1 10.1L21.9 10.4L21.9 13.6L19.1 13.9L18.3 15.6L20.1 17.9L17.9 20.1L15.7 18.3L13.9 19.1L13.6 21.9L10.4 21.9L10.1 19.1L8.4 18.3L6.1 20.1L3.9 17.9L5.7 15.6L4.9 13.9L2.1 13.6L2.1 10.4L4.9 10.1L5.7 8.3L3.9 6.1L6.1 3.9L8.3 5.7L10.1 4.9L10.4 2.1L13.6 2.1L13.9 4.9L15.7 5.7L17.9 3.9L20.1 6.1L18.3 8.3z"/><circle cx="12" cy="12" r="3"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20h4L20 8l-4-4L4 16zM13.5 6.5l4 4"/>',
+  delete: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  export: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  import: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
+  reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 3.5v5h5"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  box: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
+  picked: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>',
+  archive: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
+  pin: '<path d="M9 3h6l-1 7 3 3H7l3-3zM12 13v8"/>',
+  habits: '<path d="M17 3l4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3"/>',
+  notes: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',
+  book: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>',
+  code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+  job: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>',
+  fitness: '<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>',
+  money: '<circle cx="12" cy="12" r="9"/><path d="M9 8h6M9 11h6M10 8c5 0 5 6 0 6l4 4"/>',
+  personal: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-9 15-9 16 0"/>',
+  travel: '<path d="M21 4L3 11l6 3 3 6zM9 14l12-10"/>',
+  star: '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2-5.500-3-5.500 3 1-6.200L3 9.700l6.200-.900z"/>'
+};
+const PROJECT_ICONS = ['projects','exams','book','code','job','fitness','money','personal','travel','today','star'];
+const COLORS = ['#4f46e5','#1d4ed8','#0f766e','#15803d','#b45309','#c02626','#be185d','#7c3aed'];
+const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
+const TABS = [['today','Today'],['calendar','Calendar'],['projects','Projects'],['progress','Progress'],['more','More']];
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today = () => ymd(new Date());
+const parseDate = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = parseDate(s); d.setDate(d.getDate() + n); return ymd(d); };
+const weekStart = s => addDays(s, -((parseDate(s).getDay() + 6) % 7));
+const fmtDate = s => parseDate(s).toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', year:'numeric'});
+const fmtWhen = iso => new Date(iso).toLocaleString('en-GB', {day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'});
+const fmtTime = t => { if (!t) return ''; const [h,m] = t.split(':').map(Number); return `${h%12||12}${m?':'+String(m).padStart(2,'0'):''} ${h<12?'AM':'PM'}`; };
+const daysUntil = s => Math.round((parseDate(s) - parseDate(today())) / 864e5);
+const plural = (n, w) => `${n} ${w}${n===1?'':'s'}`;
+const btn = (act, ic, text, attrs='', cls='ghost') => `<button class="${cls}" data-act="${act}" ${attrs}>${ic ? icon(ic) : ''}${text}</button>`;
+const idAttr = id => `data-id="${esc(id)}"`;
+const bar = (p, color) => `<div class="bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.pct}%${color ? ';background:'+color : ''}"></i></div>`;
+const ratio = (done, total) => ({done, total, pct: total ? Math.round(done*100/total) : 0});
+
+/* ================= data shape ================= */
+const str = (v, d='') => typeof v === 'string' ? v : d;
+const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isTime = v => /^\d{2}:\d{2}$/.test(v) ? v : '';
+const objs = a => Array.isArray(a) ? a.filter(x => x && typeof x === 'object') : [];
+const checklist = a => objs(a).map(i => ({id:str(i.id)||uid(), text:str(i.text), done:i.done === true}));
+
+/* One cleaner per kind of item; used for saved data, backups and Trash. */
+const clean = {
+  projects: p => ({id:str(p.id)||uid(), kind: p.kind === 'exam' ? 'exam' : '', name:str(p.name,'Project'),
+    icon: PROJECT_ICONS.includes(p.icon) ? p.icon : 'projects',
+    color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : COLORS[0],
+    target: isDate(p.target) ? p.target : '', archived: p.archived === true}),
+  subjects: s => ({id:str(s.id)||uid(), name:str(s.name,'Subject'),
+    units: objs(s.units).map(u => ({id:str(u.id)||uid(), name:str(u.name,'Unit')}))}),
+  tasks: t => {
+    const out = {id:str(t.id)||uid(), date: isDate(t.date) ? t.date : '', slot:str(t.slot), subjectId:str(t.subjectId),
+      unitIds: Array.isArray(t.unitIds) ? t.unitIds.filter(x => typeof x === 'string') : [],
+      type: ['study','revision','rest','task'].includes(t.type) ? t.type : 'task', note:str(t.note), done:t.done === true,
+      projectId:str(t.projectId), title:str(t.title), priority: ['low','med','high'].includes(t.priority) ? t.priority : '',
+      subtasks: checklist(t.subtasks), repeat: ['daily','weekly','monthly'].includes(t.repeat) ? t.repeat : ''};
+    if (t.wip === true && !out.done) out.wip = true;
+    if (str(t.nextId)) out.nextId = t.nextId;
+    if (Number.isInteger(t.anchor)) out.anchor = t.anchor;
+    return out;
+  },
+  exams: e => ({id:str(e.id)||uid(), subjectId:str(e.subjectId), date: isDate(e.date) ? e.date : today(), start:isTime(e.start), end:isTime(e.end)}),
+  routine: r => ({id:str(r.id)||uid(), time:str(r.time), text:str(r.text)}),
+  habits: h => ({id:str(h.id)||uid(), name:str(h.name,'Habit'), freq: h.freq === 'weekly' ? 'weekly' : 'daily',
+    log: Array.isArray(h.log) ? [...new Set(h.log.filter(isDate))].sort() : []}),
+  memos: n => ({id:str(n.id)||uid(), title:str(n.title), body:str(n.body), items:checklist(n.items), pinned:n.pinned === true, updated:str(n.updated)})
+};
+const LISTS = Object.keys(clean);
+const examProject = () => ({id:'p_exams', kind:'exam', name:'Exams', icon:'exams', color:COLORS[0], target:'', archived:false});
+
+/* Turns a saved copy or backup (old or new) into the current shape. Throws if it is not one. */
+function normalize(raw) {
+  if (!raw || raw.app !== 'exam-tracker' || !['subjects','tasks','exams','routine'].every(k => Array.isArray(raw[k])))
+    throw new Error('Not a planner backup');
+  if (raw.version > VERSION) throw new Error('Saved by a newer version of the app');
+  const old = !(raw.version >= 2);
+  const out = {app:'exam-tracker', version:VERSION, name:str(raw.name), title:str(raw.title, 'My Day'),
+    theme: ['auto','light','dark'].includes(raw.theme) ? raw.theme : 'auto', lastBackup:str(raw.lastBackup)};
+  for (const k of LISTS) out[k] = objs(raw[k]).map(clean[k]);
+  out.trash = objs(raw.trash).filter(x => x.add && typeof x.add === 'object').map(x => ({id:str(x.id)||uid(), kind:str(x.kind), label:str(x.label), at:str(x.at),
+    add: Object.fromEntries(LISTS.filter(k => x.add[k]).map(k => [k, objs(x.add[k]).map(clean[k])])),
+    units: objs(x.units).map(u => ({subjectId:str(u.subjectId), index:u.index|0, unit:{id:str(u.unit?.id)||uid(), name:str(u.unit?.name,'Unit')}})),
+    relink: objs(x.relink).map(r => ({taskId:str(r.taskId), unitId:str(r.unitId)})),
+    pos: Object.fromEntries(Object.entries(x.pos ?? {}).filter(([,v]) => Number.isInteger(v))),
+    subs: objs(x.subs).map(c => ({ownerId:str(c.ownerId), index:c.index|0, item:checklist([c.item ?? {}])[0]})),
+    checks: objs(x.checks).map(c => ({ownerId:str(c.ownerId), index:c.index|0, item:checklist([c.item ?? {}])[0]})),
+    days: objs(x.days).filter(d => isDate(d.date)).map(d => ({habitId:str(d.habitId), date:d.date})),
+    patch: objs(x.patch).map(p => ({taskId:str(p.taskId), repeat:str(p.repeat), nextId:str(p.nextId)})),
+    spawned: str(x.spawned)}));
+  if (old) {
+    /* Version 1 was the exam tracker: everything goes into the "Exams" project. */
+    if (out.title === 'Exam Tracker') out.title = 'My Day';
+    out.projects = [examProject()];
+    out.tasks.forEach((t,i) => { t.projectId = 'p_exams'; if (!raw.tasks[i]?.type) t.type = 'study'; if (!t.date) t.date = today(); });
+    if (str(raw.notes).trim()) out.memos.push(clean.memos({id:'n_old', title:'My notes', body:raw.notes, pinned:true, updated:new Date().toISOString()}));
+  }
+  return out;
+}
+
+function defaults() {
+  const subjects = ['C','FCO','DBMS','JAVA','WTP'].map(n => ({
+    id: 's_'+n, name: n, units: [1,2,3,4,5].map(i => ({id: `u_${n}_${i}`, name: 'Unit '+i}))
+  }));
+  const tasks = [];
+  const add = (date, slot, sub, units, type='study', note='') => tasks.push({
+    id: 't'+tasks.length, date, slot, subjectId: sub ? 's_'+sub : '',
+    unitIds: units.map(i => `u_${sub}_${i}`), type, note, done: false
+  });
+  const M='Morning', A='Afternoon', E='Evening', AM='6:00–9:30 AM', PM='After 4 PM', all=[1,2,3,4,5];
+  add('2026-12-27',M,'C',[1]);   add('2026-12-27',A,'C',[2,3]);    add('2026-12-27',E,'FCO',[1]);  add('2026-12-27',E,'WTP',[1]);
+  add('2026-12-28',M,'C',[4,5]); add('2026-12-28',A,'FCO',[2,3]);  add('2026-12-28',E,'DBMS',[1]);
+  add('2026-12-29',M,'FCO',[4,5]); add('2026-12-29',A,'DBMS',[2,3]); add('2026-12-29',E,'JAVA',[1]);
+  add('2026-12-30',M,'DBMS',[4,5]); add('2026-12-30',A,'JAVA',[2,3]); add('2026-12-30',E,'WTP',[2]);
+  add('2026-12-31',M,'JAVA',[4,5]); add('2026-12-31',A,'WTP',[3,4,5]); add('2026-12-31',E,'C',[],'revision','Full revision');
+  const R='revision';
+  add('2027-01-01',AM,'C',all,R);     add('2027-01-01',PM,'FCO',all,R);
+  add('2027-01-02',AM,'FCO',all,R);   add('2027-01-02',PM,'DBMS',all,R);
+  add('2027-01-03',M,'DBMS',[1,2,3],R); add('2027-01-03','10 AM–1 PM','DBMS',[4,5],R); add('2027-01-03',PM,'JAVA',all,R);
+  add('2027-01-04',AM,'DBMS',all,R);  add('2027-01-04',PM,'JAVA',all,R);
+  add('2027-01-05',AM,'JAVA',all,R);  add('2027-01-05',PM,'WTP',all,R);
+  add('2027-01-06',AM,'WTP',all,R);   add('2027-01-06',PM,'',[],'rest','Exams over. Rest!');
+  const exams = [['C','2027-01-01'],['FCO','2027-01-02'],['DBMS','2027-01-04'],['JAVA','2027-01-05'],['WTP','2027-01-06']]
+    .map(([n,date]) => ({id:'e_'+n, subjectId:'s_'+n, date, start:'10:00', end:'13:00'}));
+  const routine = [
+    ['6:00–7:30 AM','Revise Units 1, 2'],['7:30 AM','Breakfast'],['8:00–9:00 AM','Revise Units 3–5'],['9:00 AM','Travel'],
+    ['10:00 AM–1:00 PM','Exam'],['1:00–4:00 PM','Rest'],['4:00–5:30 PM','Next subject: Units 1, 2'],['5:30 PM','Break'],
+    ['6:00–7:30 PM','Next subject: Units 3, 4'],['7:30 PM','Dinner'],['8:00–9:00 PM','Next subject: Unit 5'],['10:00 PM','Sleep']
+  ].map(([time,text],i) => ({id:'r'+i, time, text}));
+  return normalize({app:'exam-tracker', version:1, name:'', title:'My Day', subjects, tasks, exams, routine});
+}
+
+/* ================= storage (IndexedDB) ================= */
+let db, data, rev = 0, canSave = false, dirty = false, saving = null, previous = null, persisted = null;
+const channel = 'BroadcastChannel' in window ? new BroadcastChannel(DB_NAME) : null;
+
+const openDB = () => new Promise((res, rej) => {
+  const rq = indexedDB.open(DB_NAME, 1);
+  rq.onupgradeneeded = () => rq.result.createObjectStore(STORE);
+  rq.onsuccess = () => { rq.result.onversionchange = () => rq.result.close(); res(rq.result); };
+  rq.onerror = () => rej(rq.error);
+});
+const get = key => new Promise((res, rej) => {
+  const rq = db.transaction(STORE).objectStore(STORE).get(key);
+  rq.onsuccess = () => res(rq.result);
+  rq.onerror = () => rej(rq.error);
+});
+const put = (key, value) => new Promise((res, rej) => {
+  const tx = db.transaction(STORE, 'readwrite', {durability:'strict'});
+  tx.objectStore(STORE).put(value, key);
+  tx.oncomplete = () => res();
+  tx.onabort = () => rej(tx.error);
+});
+/* Writes only if nobody else (another tab) has saved since we loaded. */
+const putData = text => new Promise((res, rej) => {
+  const tx = db.transaction(STORE, 'readwrite', {durability:'strict'}), os = tx.objectStore(STORE);
+  let conflict = false;
+  os.get('rev').onsuccess = ev => {
+    if ((ev.target.result || 0) !== rev) { conflict = true; return; }
+    os.put(text, 'data'); os.put(rev + 1, 'rev');
+  };
+  tx.oncomplete = () => { if (!conflict) rev++; res(!conflict); };
+  tx.onabort = () => rej(tx.error);
+});
+
+function save() {
+  if (!canSave) return Promise.resolve();
+  dirty = true;
+  saving ??= (async () => {
+    try {
+      while (dirty) {
+        dirty = false;
+        if (await putData(JSON.stringify(data))) channel?.postMessage('saved');
+        else { dirty = false; await reloadData(); toast('Changed in another tab. Please repeat your last change.'); }
+      }
+    } catch { toast('Could not save. Back up now.'); }
+    finally { saving = null; }
+  })();
+  return saving;
+}
+function commit() { save(); render(); }
+async function reloadData() {
+  const text = await get('data');
+  if (text === undefined) return;
+  data = normalize(JSON.parse(text)); rev = await get('rev') || 0;
+  $('#dlg').close(); $('#ask').close(); stopSelecting(); hideUndo();
+  render();
+}
+if (channel) channel.onmessage = () => { if (canSave && !saving) reloadData().catch(() => {}); };
+
+const oldCopy = () => { try { return localStorage.getItem(OLD_KEY); } catch { return null; } };
+const movedMark = () => { try { return localStorage.getItem(MOVED); } catch { return null; } };
+const setMoved = () => { try { localStorage.setItem(MOVED, new Date().toISOString()); } catch {} };
+
+/* Proves every old value arrived unchanged. */
+function verifyMove(oldRaw, stored) {
+  for (const key of ['subjects','tasks','exams','routine']) {
+    const list = objs(oldRaw[key]);
+    if (list.length !== stored[key].length) return false;
+    if (!list.every((item, i) => Object.entries(item).every(([k,v]) => JSON.stringify(stored[key][i][k]) === JSON.stringify(v)))) return false;
+  }
+  return str(oldRaw.name) === stored.name;
+}
+
+async function start() {
+  try {
+    db = await openDB();
+    const text = await get('data');
+    previous = await get('previous') ?? null;
+    if (text !== undefined) {
+      data = normalize(JSON.parse(text)); rev = await get('rev') || 0;
+    } else {
+      if (movedMark()) return showError('Your saved data is missing from this browser.');
+      const legacy = localStorage.getItem(OLD_KEY);
+      const oldRaw = legacy ? JSON.parse(legacy) : null;
+      data = legacy ? normalize(oldRaw) : defaults();
+      if (!await putData(JSON.stringify(data))) return location.reload();
+      const stored = JSON.parse(await get('data'));
+      if (JSON.stringify(stored) !== JSON.stringify(data) || (oldRaw && !verifyMove(oldRaw, stored)))
+        return showError('Moving your data to the new storage could not be verified.');
+      setMoved();
+    }
+  } catch (e) {
+    return showError('Your data could not be loaded (' + (e?.message || e?.name || 'unknown error') + ').');
+  }
+  canSave = true;
+  history.replaceState(route, '');
+  render();
+  askPersist();
+}
+
+/* Shown instead of the app when loading fails. Nothing is written unless a button is pressed. */
+function showError(message) {
+  canSave = false;
+  $('#nav').innerHTML = '';
+  $('#themebtn').hidden = true;
+  const old = oldCopy();
+  $('#main').innerHTML = `<h2>Something is wrong</h2><div class="card banner"><b>${esc(message)}</b>
+    <p>Nothing has been changed or replaced. Close the app and open it again first.</p>
+    <button class="primary wide" onclick="location.reload()">Try again</button>
+    ${db ? '<button class="wide" data-act="rescueFile">' + icon('import') + 'Restore from a backup file</button>' : ''}
+    ${db && old ? '<button class="wide" data-act="rescueOld">' + icon('reset') + 'Use the old saved copy</button>' : ''}
+    <button class="wide" data-act="rescueDownload">${icon('export')}Download what is stored</button>
+    ${db ? '<button class="wide danger" data-act="rescueFresh">Start fresh</button>' : ''}</div>`;
+}
+/* Replaces unreadable or missing data with a chosen copy, keeping whatever was there. */
+async function rescue(next) {
+  const broken = await get('data');
+  if (broken !== undefined) await put('damaged-' + Date.now(), broken);
+  rev = await get('rev') || 0;
+  data = next;
+  if (!await putData(JSON.stringify(data))) return location.reload();
+  setMoved();
+  location.reload();
+}
+
+async function askPersist() {
+  try { persisted = await navigator.storage.persisted() || await navigator.storage.persist(); }
+  catch { persisted = false; }
+  if (route.view === 'settings') render();
+}
+
+let toastTimer;
+function toast(msg) {
+  $('#toast').textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').textContent = '', 3500);
+}
+
+/* ================= lookups ================= */
+const subject = id => data.subjects.find(s => s.id === id);
+const subName = id => subject(id)?.name ?? '';
+const project = id => data.projects.find(p => p.id === id);
+const examProj = () => data.projects.find(p => p.kind === 'exam');
+const examsActive = () => examProj() && !examProj().archived;
+const liveTasks = () => data.tasks.filter(t => !project(t.projectId)?.archived);
+const tasksOn = date => liveTasks().filter(t => t.date === date);
+const sortedExams = () => [...data.exams].sort((a,b) => (a.date+a.start).localeCompare(b.date+b.start));
+const examsOn = date => examsActive() ? data.exams.filter(e => e.date === date) : [];
+const shortUnit = n => n.replace(/^Unit\s+(\d+)$/i, 'U$1');
+const unitLabels = t => (subject(t.subjectId)?.units ?? []).filter(u => t.unitIds.includes(u.id)).map(u => shortUnit(u.name)).join(', ');
+const taskTitle = t => t.title || [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ') || t.note || (t.type === 'rest' ? 'Rest' : 'Task');
+
+/* A unit is done when it has study tasks and all of them are ticked. Revision never counts. */
+function unitState(unitId) {
+  const list = data.tasks.filter(t => t.type === 'study' && t.unitIds.includes(unitId));
+  if (!list.length) return 'none';
+  return list.every(t => t.done) ? 'done' : 'todo';
+}
+function progress(subjects) {
+  const units = subjects.flatMap(s => s.units);
+  return ratio(units.filter(u => unitState(u.id) === 'done').length, units.length);
+}
+function projectProgress(p) {
+  if (p.kind === 'exam') return {...progress(data.subjects), unit:'units'};
+  const list = data.tasks.filter(t => t.projectId === p.id && t.type !== 'rest');
+  return {...ratio(list.filter(t => t.done).length, list.length), unit:'tasks'};
+}
+
+/* ================= ordering and repeating ================= */
+function slotRank(slot) {
+  const s = slot.toLowerCase();
+  const m = s.match(/(\d{1,2})(?::(\d{2}))?/);
+  if (!m) return s.includes('morning') ? 6 : s.includes('afternoon') ? 12 : s.includes('evening') ? 17 : s.includes('night') ? 20 : 24;
+  let h = +m[1];
+  const half = s.slice(m.index).match(/[ap]\.?m/);
+  if (half) h = h % 12 + (half[0][0] === 'p' ? 12 : 0);
+  else if (h < 6) h += 12;
+  return h + (+m[2] || 0) / 60;
+}
+/* Puts a task after the last task of the same day that is not later than it. */
+function place(task) {
+  const r = slotRank(task.slot);
+  let at = data.tasks.findIndex(t => t.date === task.date && slotRank(t.slot) > r);
+  if (at < 0) at = data.tasks.length;
+  data.tasks.splice(at, 0, task);
+}
+function stepDate(date, repeat, anchor) {
+  if (repeat === 'daily') return addDays(date, 1);
+  if (repeat === 'weekly') return addDays(date, 7);
+  const d = parseDate(date), first = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  first.setDate(Math.min(anchor, last));
+  return ymd(first);
+}
+/* Ticking a repeating task creates the next one; unticking removes it again if untouched. */
+function setDone(t, done) {
+  t.done = done;
+  if (done) delete t.wip;
+  if (done && t.repeat && t.date && !t.nextId) {
+    const anchor = t.anchor ?? parseDate(t.date).getDate();
+    let date = stepDate(t.date, t.repeat, anchor);
+    while (date < today()) date = stepDate(date, t.repeat, anchor);
+    const next = {...t, id:uid(), date, anchor, done:false, subtasks: t.subtasks.map(s => ({...s, id:uid(), done:false}))};
+    delete next.nextId; delete next.wip;
+    t.nextId = next.id;
+    place(next);
+  } else if (!done && t.nextId) {
+    data.tasks = data.tasks.filter(x => x.id !== t.nextId || x.done);
+    delete t.nextId;
+  }
+}
+
+const statusOf = t => t.done ? 'done' : t.wip ? 'wip' : 'todo';
+const STATUS = {todo:'To Do', wip:'WIP', done:'Done'};
+function setStatus(t, status) {
+  setDone(t, status === 'done');
+  if (status === 'wip') t.wip = true; else delete t.wip;
+}
+const shown = list => ui.status === 'all' ? list : list.filter(t => statusOf(t) === ui.status);
+const filterBar = () => seg('status', ui.status, [['all','All'], ...Object.entries(STATUS)]);
+const none = text => empty(ui.status === 'all' ? text : `No ${STATUS[ui.status]} tasks here.`);
+const wipButton = t => `<button type="button" class="wipbtn" data-act="wip" ${idAttr(t.id)} aria-pressed="${!!t.wip}" aria-label="Work in progress: ${esc(taskTitle(t))}">WIP</button>`;
+
+function examStatus(e) {
+  const now = new Date();
+  const start = new Date(`${e.date}T${e.start || '00:00'}`);
+  const end = new Date(`${e.date}T${e.end || '23:59'}`);
+  const days = daysUntil(e.date);
+  if (now > end) return {over:true, text:'Done'};
+  if (now >= start && e.start) return {text:'Now'};
+  if (days === 0) {
+    const mins = Math.ceil((start - now) / 6e4);
+    return {text: e.start ? `Today, ${Math.floor(mins/60)}h ${mins%60}m` : 'Today'};
+  }
+  return {text: days === 1 ? 'Tomorrow' : `${days} days`};
+}
+
+/* ================= habits ================= */
+function streak(h) {
+  const weekly = h.freq === 'weekly', step = weekly ? 7 : 1;
+  const hits = new Set(weekly ? h.log.map(weekStart) : h.log);
+  let at = weekly ? weekStart(today()) : today(), n = 0;
+  if (!hits.has(at)) at = addDays(at, -step);
+  while (hits.has(at)) { n++; at = addDays(at, -step); }
+  return n;
+}
+const doneNow = h => h.freq === 'weekly' ? h.log.some(d => weekStart(d) === weekStart(today())) : h.log.includes(today());
+const streakText = h => streak(h) + (h.freq === 'weekly' ? '-week' : '-day') + ' streak';
+
+/* ================= pieces of screens ================= */
+function taskHTML(t, o={}) {
+  const p = project(t.projectId);
+  const head = t.title || [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ');
+  const meta = [o.showDate && t.date ? fmtDate(t.date) : '', t.slot].filter(Boolean).map(esc);
+  if (p && !o.hideProject) meta.push(`<span style="white-space:nowrap"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`);
+  const tag = (t.wip ? '<span class="tag wip">WIP</span>' : '') + (t.type === 'rest' ? '<span class="tag">Rest</span>' : t.type === 'revision' ? '<span class="tag">Revision</span>' : '')
+    + (t.priority ? `<span class="tag ${t.priority}">${{low:'Low',med:'Medium',high:'High'}[t.priority]}</span>` : '')
+    + (t.repeat ? `<span class="tag">${{daily:'Daily',weekly:'Weekly',monthly:'Monthly'}[t.repeat]}</span>` : '');
+  const extra = t.title ? [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ') : '';
+  const note = [extra, head ? t.note : ''].filter(Boolean).join('\n');
+  return `<div class="task ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
+    <input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
+    <div class="grow"><div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${tag}</div><div class="muted">${meta.join(' · ')}</div>
+    ${note ? `<div class="muted pre">${esc(note)}</div>` : ''}</div>
+    ${t.subtasks.map(s => `<div class="subrow"><label class="sub ${s.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(s.id)}" ${s.done?'checked':''}><span>${esc(s.text)}</span></label>${del('subtask', t.id, s.id)}</div>`).join('')}
+    <div class="actions">${t.done ? '' : wipButton(t)}${o.edit ? `${o.move ? btn('up','up','',`${idAttr(t.id)} aria-label="Move up" ${o.first?'disabled':''}`) + btn('down','down','',`${idAttr(t.id)} aria-label="Move down" ${o.last?'disabled':''}`) : ''}
+      ${btn('editTask','edit','Edit / Move',idAttr(t.id))}` : ''}</div>
+    </div>${del('task', t.id)}</div>`;
+}
+const taskList = (list, o={}) => list.map((t,i) => taskHTML(t, {...o, first:i===0, last:i===list.length-1})).join('');
+const examLine = e => `<div class="task"><div class="grow"><span class="tag exam">EXAM</span><b>${esc(subName(e.subjectId))}</b> <span class="muted">${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</span></div>${del('exam', e.id)}</div>`;
+const empty = text => `<div class="muted">${text}</div>`;
+const quickAdd = (date, projectId) => `<form class="row" data-quick data-date="${date}" data-project="${esc(projectId)}">
+  <input type="text" name="title" class="grow" placeholder="Quick add a task" aria-label="Task name" autocomplete="off" enterkeyhint="done"><button class="primary">Save</button></form>
+  ${btn('addTask','add','Add with details',`data-date="${date}" data-project="${esc(projectId)}"`)}`;
+const seg = (name, value, options) => `<div class="seg">${options.map(([v,l]) => `<button data-act="seg" data-name="${name}" data-v="${v}" aria-pressed="${v===value}">${l}</button>`).join('')}</div>`;
+const backupDue = () => !data.lastBackup || Date.now() - Date.parse(data.lastBackup) > 864e5;
+
+/* header: the card at the top of its own screen, which "Select all" must not include. */
+function projectCard(p, header) {
+  const q = projectProgress(p);
+  const left = p.target ? (d => d < 0 ? 'Target passed' : d === 0 ? 'Target today' : plural(d,'day') + ' left')(daysUntil(p.target)) : '';
+  return `<div class="card link" data-act="openProject" ${idAttr(p.id)}><div class="row">
+    <span class="badge" style="background:${p.color}">${icon(p.icon)}</span>
+    <div class="grow"><b>${esc(p.name)}</b><div class="muted">${q.done}/${q.total} ${q.unit}${left ? ' · '+left : ''}${p.archived ? ' · Archived' : ''}</div></div>
+    <span class="count">${q.pct}%</span>${header && selecting ? '' : del('project', p.id)}</div>${bar(q, p.color)}</div>`;
+}
+
+function subjectCards(edit) {
+  let h = '';
+  for (const s of data.subjects) {
+    const q = progress([s]);
+    h += `<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b><span class="muted">${q.done}/${q.total} · ${q.pct}%</span>${del('subject', s.id)}</div>${bar(q)}
+      <div class="chips">${s.units.map(u => { const st = unitState(u.id); return `<span class="chip ${st} ${edit?'':'has-del'}">${st==='done'?icon('check'):''}${esc(u.name)}${edit ? '' : del('unit', s.id, u.id)}</span>`; }).join('')}</div>`;
+    if (edit) h += `<div class="actions">${btn('renSubject','edit','Rename subject',idAttr(s.id))}</div>
+      ${s.units.map(u => `<div class="task"><div class="grow">${esc(u.name)}</div>${btn('renUnit','edit','Rename',`${idAttr(u.id)} data-sub="${esc(s.id)}"`)}${del('unit', s.id, u.id)}</div>`).join('')}
+      ${btn('addUnit','add','Add unit',`data-sub="${esc(s.id)}"`)}`;
+    h += '</div>';
+  }
+  return h;
+}
+
+/* The exam project keeps its timetable, countdown, routine, subjects and units. */
+const examViews = {
+  timetable(p) {
+    const d = today(), mine = data.tasks.filter(t => t.projectId === p.id);
+    const dates = [...new Set([...mine.map(t => t.date), ...data.exams.map(e => e.date)])].filter(Boolean).sort();
+    let h = `<h2>Study plan</h2>${btn('addTask','add','Add task',`data-date="${d}" data-project="${p.id}"`,'primary wide')}`;
+    for (const date of dates) {
+      if (ui.status !== 'all' && !shown(mine.filter(t => t.date === date)).length) continue;
+      h += `<h2>${fmtDate(date)}${date === d ? ' · Today' : ''}</h2><div class="card day ${date<d?'past':date===d?'today':''}" data-day="${date}">${
+        data.exams.filter(e => e.date === date).map(examLine).join('')}${
+        taskList(shown(mine.filter(t => t.date === date)), {edit:true, move:true, hideProject:true})}
+        ${btn('addTask','add','Add to this day',`data-date="${date}" data-project="${p.id}"`)}</div>`;
+    }
+    const some = shown(mine.filter(t => !t.date));
+    if (ui.status !== 'all' && !shown(mine).length) h += `<div class="card">${none('')}</div>`;
+    if (some.length) h += `<h2>Someday</h2><div class="card">${taskList(some, {edit:true, hideProject:true})}</div>`;
+    return h;
+  },
+  countdown() {
+    let h = '<h2>Countdown</h2>';
+    for (const e of sortedExams()) {
+      h += `<div class="card"><div class="row"><div class="grow"><b>${esc(subName(e.subjectId) || 'Exam')}</b>
+        <div class="muted">${fmtDate(e.date)}<br>${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</div></div>
+        <div class="count">${examStatus(e).text}</div>${del('exam', e.id)}</div>
+        <div class="actions">${btn('editExam','edit','Edit',idAttr(e.id))}</div></div>`;
+    }
+    h += `${btn('addExam','add','Add exam','','primary wide')}<h2>Daily routine (exam day)</h2><div class="card">`;
+    data.routine.forEach((r,i) => {
+      h += `<div class="task"><div class="grow"><div class="title">${esc(r.text)}</div><div class="muted">${esc(r.time)}</div>
+        <div class="actions">${btn('rUp','up','',`${idAttr(r.id)} aria-label="Move up" ${i?'':'disabled'}`)}${btn('rDown','down','',`${idAttr(r.id)} aria-label="Move down" ${i<data.routine.length-1?'':'disabled'}`)}
+        ${btn('editRoutine','edit','Edit',idAttr(r.id))}</div></div>${del('routine', r.id)}</div>`;
+    });
+    return h + btn('addRoutine','add','Add routine step') + '</div>';
+  },
+  subjects() {
+    return `<h2>Subjects and units</h2>${subjectCards(true)}${btn('addSubject','add','Add subject','','primary wide')}
+      <div class="muted">A unit is done when all its study tasks are ticked. A dashed unit has no study task yet.</div>`;
+  }
+};
+
+/* ================= screens ================= */
+const ui = {status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', search:''};
+const views = {
+  today() {
+    const d = today(), list = tasksOn(d), exams = examsOn(d);
+    const pending = liveTasks().filter(t => !t.done && t.date && t.date < d && t.type !== 'rest').sort((a,b) => a.date.localeCompare(b.date));
+    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')} · ${fmtDate(d)}</h2>${filterBar()}`;
+    /* With no filter, tasks in progress are gathered at the top instead of in the lists below. */
+    const rest = l => ui.status === 'all' ? l.filter(t => !t.wip) : shown(l);
+    const wip = liveTasks().filter(t => t.wip);
+    if (ui.status === 'all' && wip.length) h += `<h2>Work in Progress (${wip.length})</h2><div class="card">${taskList(wip, {showDate:true})}</div>`;
+    if (backupDue()) h += `<div class="card banner"><b>${data.lastBackup ? 'Your last backup is over a day old' : 'You have not backed up yet'}</b>
+      ${btn('backup','export','Backup to phone','','wide')}</div>`;
+    const next = examsActive() && sortedExams().find(e => !examStatus(e).over);
+    if (next) {
+      const p = progress(data.subjects);
+      h += `<div class="card link" data-act="openProject" ${idAttr(examProj().id)}><div class="row"><div class="grow"><div class="big">${p.pct}%</div><div class="muted">${p.done} of ${p.total} units studied</div></div>
+        <div class="count">${esc(subName(next.subjectId))} exam<br>${examStatus(next).text}</div>${del('exam', next.id)}</div>${bar(p)}</div>`;
+    }
+    h += `<h2>Today's tasks (${list.filter(t=>t.done).length}/${list.length} done)</h2><div class="card">${quickAdd(d,'')}${
+      exams.map(examLine).join('') + taskList(rest(list)) || none(list.length ? 'All of today\'s tasks are in progress.' : 'Nothing planned for today.')}</div>`;
+    const due = data.habits.filter(x => x.freq === 'daily' || !doneNow(x) || x.log.includes(d));
+    if (due.length) h += `<h2>Habits</h2><div class="card">${due.map(x => `<div class="task ${x.log.includes(d)?'done':''}">
+      <input type="checkbox" data-habit="${esc(x.id)}" data-date="${d}" ${x.log.includes(d)?'checked':''} aria-label="Done: ${esc(x.name)}">
+      <div class="grow"><div class="title">${esc(x.name)}</div><div class="muted">${x.freq === 'weekly' ? 'Weekly' : 'Daily'} · ${streakText(x)}</div></div>${del('habit', x.id)}</div>`).join('')}</div>`;
+    h += `<h2>Pending from earlier (${pending.length})</h2><div class="card">${taskList(rest(pending), {showDate:true, edit:true}) || none('You are all caught up')}</div>`;
+    const pinned = data.memos.filter(m => m.pinned);
+    if (pinned.length) h += `<h2>Pinned notes</h2>${pinned.map(memoCard).join('')}`;
+    return h;
+  },
+
+  calendar() {
+    let h = seg('calMode', ui.calMode, [['month','Month'],['someday','Someday']]) + filterBar();
+    if (ui.calMode === 'someday') {
+      const list = liveTasks().filter(t => !t.date);
+      return h + `<h2>Someday (no date)</h2><div class="card">${quickAdd('','')}${taskList(shown(list), {edit:true}) || none('Nothing here yet.')}</div>`;
+    }
+    const [y,m] = ui.month.split('-').map(Number), first = `${ui.month}-01`;
+    const count = new Date(y, m, 0).getDate(), lead = (parseDate(first).getDay() + 6) % 7;
+    h += `<h2></h2><div class="card"><div class="row">${btn('month','back','','data-v="-1" aria-label="Previous month"')}
+      <b class="grow" style="text-align:center">${parseDate(first).toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</b>
+      ${btn('month','next','','data-v="1" aria-label="Next month"')}</div><div class="cal">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(x => `<span class="muted">${x}</span>`).join('')}${'<span></span>'.repeat(lead)}`;
+    for (let i = 1; i <= count; i++) {
+      const d = `${ui.month}-${String(i).padStart(2,'0')}`;
+      const colors = [...(examsOn(d).length ? ['var(--bad)'] : []), ...new Set(tasksOn(d).map(t => project(t.projectId)?.color ?? 'var(--muted)'))].slice(0,4);
+      h += `<button class="${d===today()?'today':''}" data-act="pickDay" data-v="${d}" aria-pressed="${d===ui.day}" aria-label="${fmtDate(d)}">${i}<span class="dots">${colors.map(c => `<i style="background:${c}"></i>`).join('')}</span></button>`;
+    }
+    h += `</div>${btn('goToday','today','Go to today','','wide')}</div>`;
+    const list = tasksOn(ui.day);
+    return h + `<h2>${fmtDate(ui.day)}</h2><div class="card">${quickAdd(ui.day,'')}${
+      examsOn(ui.day).map(examLine).join('') + taskList(shown(list), {edit:true, move:true}) || none('Nothing planned.')}</div>`;
+  },
+
+  task() {
+    const t = find('tasks', route.id);
+    if (!t) return empty('This task no longer exists.');
+    const exam = project(t.projectId)?.kind === 'exam', status = statusOf(t);
+    const facts = [['Project', project(t.projectId)?.name || 'No project'], ['Date', t.date ? fmtDate(t.date) : 'No date (Someday)'], ['Time', t.slot || 'Not set'],
+      ['Priority', {'':'None', low:'Low', med:'Medium', high:'High'}[t.priority]], ['Status', STATUS[status]],
+      ['Repeat', {'':'Does not repeat', daily:'Every day', weekly:'Every week', monthly:'Every month'}[t.repeat]],
+      ...(exam ? [['Type', {study:'Study', revision:'Revision', rest:'Rest / other', task:'Normal task'}[t.type]], ['Subject', subName(t.subjectId) || 'None'], ['Units', unitLabels(t) || 'None']] : [])];
+    const big = (act, ic, label, extra='') => `<button type="button" data-act="${act}" ${idAttr(t.id)} ${extra}>${icon(ic)}${label}</button>`;
+    return `<h2>Task details</h2><div class="card"><div class="title" style="font-size:1.25rem">${esc(taskTitle(t))} ${status === 'wip' ? '<span class="tag wip">WIP</span>' : ''}</div>
+      <dl class="facts">${facts.map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
+      <h2>Notes</h2><div class="card pre">${t.note ? esc(t.note) : empty('No notes.')}</div>
+      <h2>Subtasks</h2><div class="card">${t.subtasks.map(x => `<div class="subrow"><label class="sub ${x.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.text)}</span></label>${del('subtask', t.id, x.id)}</div>`).join('') || empty('No subtasks.')}</div>
+      <div class="taskbar">${big('wip','play','WIP',`data-v="wip" aria-pressed="${status==='wip'}"`)}${big('done','check','Done',`data-v="done" aria-pressed="${status==='done'}"`)}
+        ${big('editTask','edit','Edit')}${big('delete','delete','Delete','class="danger"')}</div>`;
+  },
+
+  projects() {
+    const live = data.projects.filter(p => !p.archived), old = data.projects.filter(p => p.archived);
+    return `<h2>Projects</h2>${live.map(p => projectCard(p)).join('') || empty('No projects yet.')}
+      ${btn('addProject','add','New project','','primary wide')}
+      ${old.length ? '<h2>Archived</h2>' + old.map(p => projectCard(p)).join('') : ''}`;
+  },
+
+  project() {
+    const p = project(route.id);
+    if (!p) return empty('This project no longer exists.');
+    let h = `<h2>${p.archived ? 'Archived project' : 'Project'}</h2>${projectCard(p, true)}<div class="actions">
+      ${btn('editProject','edit','Edit',idAttr(p.id))}${btn('archive','archive',p.archived?'Unarchive':'Archive',idAttr(p.id))}</div>`;
+    if (p.target) h += `<div class="muted">Target date: ${fmtDate(p.target)}</div>`;
+    if (p.kind === 'exam') return h + seg('examTab', ui.examTab, [['timetable','Timetable'],['countdown','Exams & routine'],['subjects','Subjects']]) + (ui.examTab === 'timetable' ? filterBar() : '') + examViews[ui.examTab](p);
+    h += filterBar();
+    const mine = data.tasks.filter(t => t.projectId === p.id);
+    const open = mine.filter(t => !t.done).sort((a,b) => (a.date||'9999').localeCompare(b.date||'9999'));
+    const done = mine.filter(t => t.done);
+    h += `<h2>Open tasks (${open.length})</h2><div class="card">${quickAdd('',p.id)}${taskList(shown(open), {edit:true, showDate:true, hideProject:true}) || none('No open tasks.')}</div>`;
+    if (shown(done).length) h += `<h2>Done (${done.length})</h2><div class="card">${taskList(shown(done), {edit:true, showDate:true, hideProject:true})}</div>`;
+    return h;
+  },
+
+  progress() {
+    const live = data.projects.filter(p => !p.archived);
+    const list = liveTasks().filter(t => t.type !== 'rest');
+    const all = ratio(list.filter(t => t.done).length, list.length);
+    let h = `<h2>All tasks</h2><div class="card"><div class="big">${all.pct}%</div><div class="muted">${all.done} of ${all.total} tasks done · ${list.filter(t => t.wip).length} in progress</div>${bar(all)}</div>
+      <h2>By project</h2>${live.map(p => projectCard(p)).join('') || empty('No active projects.')}`;
+    if (examsActive()) {
+      const p = progress(data.subjects);
+      const count = type => { const l = data.tasks.filter(t => t.type === type); return `${l.filter(t=>t.done).length} / ${l.length}`; };
+      h += `<h2>${esc(examProj().name)}: overall units</h2><div class="card"><div class="big">${p.pct}%</div><div class="muted">${p.done} of ${p.total} units</div>${bar(p)}
+        <div class="muted">Study tasks: ${count('study')} · Revision tasks: ${count('revision')} (revision does not count toward units)</div></div><h2>By subject</h2>${subjectCards(false)}`;
+    }
+    if (data.habits.length) h += `<h2>Habits</h2><div class="card">${data.habits.map(x => `<div class="task"><b class="grow">${esc(x.name)}</b><span class="muted">${streakText(x)}</span>${del('habit', x.id)}</div>`).join('')}</div>`;
+    return h;
+  },
+
+  more() {
+    const item = (view, ic, label, info) => `<div class="card link" data-act="open" data-v="${view}"><div class="row">${icon(ic)}<b class="grow">${label}</b><span class="muted">${info}</span>${icon('next')}</div></div>`;
+    return `<h2>More</h2>${item('habits','habits','Habits',data.habits.length)}${item('notes','notes','Notes',data.memos.length)}
+      ${item('settings','settings','Settings and backup','')}${item('trash','delete','Trash',data.trash.length)}`;
+  },
+
+  habits() {
+    let h = `<h2>Habits</h2>${btn('addHabit','add','Add habit','','primary wide')}<h2></h2>`;
+    const first = addDays(weekStart(today()), -28);
+    for (const x of data.habits) {
+      h += `<div class="card"><div class="row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${x.freq === 'weekly' ? 'Weekly' : 'Daily'} · ${streakText(x)} · ${plural(x.log.length,'check')} in all</div></div>${del('habit', x.id)}</div>
+        <div class="cal">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(d => `<span class="muted">${d}</span>`).join('')}${
+          Array.from({length:35}, (_,i) => { const d = addDays(first, i), on = x.log.includes(d);
+            return `<button class="${on?'on':''} ${d===today()?'today':''}" data-act="habitDay" ${idAttr(x.id)} data-v="${d}" aria-pressed="${on}" aria-label="${fmtDate(d)}" ${d>today()?'disabled':''}>${parseDate(d).getDate()}</button>`; }).join('')}</div>
+        <div class="actions">${btn('editHabit','edit','Edit',idAttr(x.id))}</div>${historyList(x)}</div>`;
+    }
+    return h + (data.habits.length ? empty('Tap a day to tick or untick it. The last 5 weeks are shown.') : empty('No habits yet. Try "Exercise" or "Coding practice".'));
+  },
+
+  notes() {
+    return `<h2>Notes</h2>${btn('addMemo','add','Add note or checklist','','primary wide')}
+      <label for="search">Search</label><input type="search" id="search" value="${esc(ui.search)}" placeholder="Search notes">
+      <h2></h2><div id="memolist">${memoList()}</div>`;
+  },
+
+  settings() {
+    const status = persisted === null ? 'Checking…' : persisted ? 'Granted. The browser will not clear your data on its own to free space.'
+      : 'Not granted yet. Installing the app and using it often helps. Back up regularly.';
+    return `<h2>Profile</h2><div class="card">
+      <label for="f_name">My name</label><input type="text" id="f_name" data-field="name" value="${esc(data.name)}" placeholder="Your name">
+      <label for="f_title">App name</label><input type="text" id="f_title" data-field="title" value="${esc(appName())}">
+      <label for="f_theme">Theme</label><select id="f_theme" data-field="theme">${[['auto','Follow phone'],['light','Light'],['dark','Dark']]
+        .map(([v,l]) => `<option value="${v}" ${data.theme===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <h2>Safe storage</h2><div class="card"><b>Persistent storage:</b> <span id="persist">${status}</span>
+        ${persisted === false ? btn('persist','check','Ask again','','wide') : ''}
+        <div class="muted">Data is saved on this phone after every change.</div></div>
+      <h2>Backup</h2><div class="card"><div>Last backup: <b>${data.lastBackup ? fmtWhen(data.lastBackup) : 'never'}</b></div>
+      ${btn('backup','export','Backup to phone','','primary wide')}
+      ${btn('restore','import','Restore from a backup','','wide')}
+      ${previous ? btn('undoReplace','reset','Undo last restore or reset','','wide') : ''}
+      ${btn('reset','reset','Reset to default data','','wide danger')}</div>`;
+  },
+
+  trash() {
+    const items = data.trash.map(x => `<div class="card"><div class="row"><div class="grow"><b>${esc(x.label)}</b><div class="muted">${esc(x.kind)} · deleted ${x.at ? fmtWhen(x.at) : ''}</div></div>${del('trash', x.id)}</div>
+      ${selecting ? '' : `<div class="actions">${btn('restoreItem','reset','Restore',idAttr(x.id))}</div>`}</div>`).join('');
+    return `<h2>Trash</h2>${items || empty('Trash is empty.')}${data.trash.length && !selecting ? btn('emptyTrash','delete','Empty Trash','','wide danger') : ''}`
+  }
+};
+
+function memoCard(m) {
+  return `<div class="card"><div class="row"><b class="grow">${esc(m.title || 'Note')}</b>
+    ${btn('pin','pin','',`${idAttr(m.id)} aria-label="${m.pinned?'Unpin':'Pin'}" aria-pressed="${m.pinned}"`, m.pinned?'ghost on':'ghost')}${del('memo', m.id)}</div>
+    ${m.body ? `<div class="pre">${esc(m.body)}</div>` : ''}
+    ${m.items.map(i => `<div class="subrow"><label class="sub ${i.done?'done':''}"><input type="checkbox" data-memocheck="${esc(m.id)}" data-item="${esc(i.id)}" ${i.done?'checked':''}><span>${esc(i.text)}</span></label>${del('check', m.id, i.id)}</div>`).join('')}
+    <div class="actions">${btn('editMemo','edit','Edit',idAttr(m.id))}</div></div>`;
+}
+function memoList() {
+  const q = ui.search.trim().toLowerCase();
+  const list = data.memos.filter(m => !q || [m.title, m.body, ...m.items.map(i => i.text)].join('\n').toLowerCase().includes(q))
+    .sort((a,b) => (b.pinned - a.pinned) || b.updated.localeCompare(a.updated));
+  return list.map(memoCard).join('') || empty(q ? 'No notes match.' : 'No notes yet.');
+}
+
+/* ================= navigation and drawing ================= */
+let route = {tab:'today', view:'', id:''};
+function go(next) {
+  history.replaceState({...route, scroll:scrollY}, '');
+  route = {view:'', id:'', ...next};
+  stopSelecting();
+  history.pushState(route, '');
+  render(); scrollTo(0,0);
+}
+addEventListener('popstate', ev => { if (!canSave) return; $('#dlg').close(); $('#ask').close(); stopSelecting(); route = ev.state || {tab:'today', view:'', id:''}; render(); scrollTo(0, route.scroll || 0); });
+
+const appName = () => !data.title || data.title === 'My Planner' ? 'My Day' : data.title;
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+function applyChrome() {
+  const dark = data.theme === 'dark' || (data.theme === 'auto' && darkQuery.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  $('meta[name=theme-color]').content = dark ? '#0f1117' : '#1d4ed8';
+  $('#themebtn').innerHTML = icon(dark ? 'sun' : 'moon');
+  $('#apptitle').textContent = document.title = appName();
+}
+function render() {
+  if (!canSave) return;
+  applyChrome();
+  $('#backbtn').hidden = !route.view;
+  $('#backbtn').innerHTML = icon('back');
+  $('#main').innerHTML = views[route.view || route.tab]();
+  $('#nav').innerHTML = TABS.map(([id,label]) => `<button data-tab="${id}" ${id===route.tab?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('');
+  document.body.classList.toggle('detail', route.view === 'task');
+  drawSelection();
+}
+
+/* ================= forms ================= */
+/* onSave reads the form and returns an error message to keep the dialog open. */
+function openForm(title, body, onSave, okLabel='Save') {
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form><h3>${esc(title)}</h3>${body}
+    <p class="err" role="alert"></p>
+    <div class="row" style="margin-top:16px"><button type="button" class="grow" data-cancel>Cancel</button><button class="primary grow">${okLabel}</button></div></form>`;
+  const form = dlg.querySelector('form');
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const err = onSave(form.elements);
+    if (err) { const p = form.querySelector('.err'); p.textContent = err; p.scrollIntoView({block:'nearest'}); return; }
+    dlg.close(); commit();
+  };
+  dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+  dlg.showModal();
+  return form;
+}
+const field = (label, name, value, type='text', extra='') =>
+  `<label for="m_${name}">${label}</label><input type="${type}" id="m_${name}" name="${name}" value="${esc(value)}" ${extra}>`;
+const area = (label, name, value) => `<label for="m_${name}">${label}</label><textarea id="m_${name}" name="${name}">${esc(value)}</textarea>`;
+const select = (label, name, value, options) => `<label for="m_${name}">${label}</label><select id="m_${name}" name="${name}">${
+  options.map(([v,l]) => `<option value="${esc(v)}" ${v===value?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+/* Existing items get their own row with a trash button; new ones are typed one per line. */
+function itemEditor(label, name, items) {
+  return (items.length ? `<label>${label}</label>` + items.map(i => `<div class="row edit-item" data-row="${esc(i.id)}">
+      <input type="text" class="grow" value="${esc(i.text)}" aria-label="${label}">
+      <button type="button" class="del" data-drop aria-label="Delete ${esc(i.text)}">${icon('delete')}</button></div>`).join('') : '')
+    + area(items.length ? 'Add more (one per line)' : label + ' (one per line)', name, '');
+}
+function readItems(form, name, old) {
+  const items = [], removed = [];
+  old.forEach((item, index) => {
+    const row = [...form.querySelectorAll('[data-row]')].find(r => r.dataset.row === item.id);
+    const text = row.hidden ? '' : row.querySelector('input').value.trim();
+    if (text) items.push({...item, text}); else removed.push({item, index});
+  });
+  for (const line of form.elements[name].value.split('\n').map(x => x.trim()).filter(Boolean)) items.push({id:uid(), text:line, done:false});
+  return {items, removed};
+}
+/* Items removed in a form go to Trash when the form is saved. */
+function trashRemoved(field, ownerId, removed) {
+  const ids = [...removed].reverse().map(r => toTrash(field === 'subs' ? 'Subtask' : 'Checklist item', r.item.text, {}, {[field]:[{ownerId, index:r.index, item:{...r.item}}]}));
+  if (ids.length) showUndo(ids.reverse());
+}
+const newTask = over => clean.tasks({id:uid(), type:'task', ...over});
+
+function taskForm(task, date, projectId) {
+  const t = task ?? newTask({date: date ?? today(), projectId: projectId ?? ''});
+  const isExam = id => project(id)?.kind === 'exam';
+  if (!task && isExam(t.projectId)) Object.assign(t, {type:'study', slot:'Morning', subjectId:data.subjects[0]?.id ?? ''});
+  const form = openForm(task ? 'Edit / move task' : 'Add task', `
+    ${field('Task name','title',t.title,'text','autocomplete="off"')}
+    ${field('Date (empty = Someday)','date',t.date,'date')}
+    ${field('Time','slot',t.slot,'text','list="slots" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
+    <datalist id="slots">${['Morning','Afternoon','Evening','6:00–9:30 AM','10 AM–1 PM','After 4 PM'].map(s=>`<option value="${s}">`).join('')}</datalist>
+    ${select('Project','project',t.projectId,[['','No project'], ...data.projects.map(p => [p.id, p.name + (p.archived ? ' (archived)' : '')])])}
+    <div id="exambox">
+      ${select('Type','type',t.type,[['study','Study (counts toward progress)'],['revision','Revision'],['rest','Rest / other'],['task','Normal task']])}
+      ${select('Subject','subject',t.subjectId,[['','— none —'], ...data.subjects.map(s => [s.id, s.name])])}
+      <label>Units</label><div class="checks" id="unitbox"></div>
+    </div>
+    ${select('Priority','priority',t.priority,[['','None'],['low','Low'],['med','Medium'],['high','High']])}
+    ${select('Repeat','repeat',t.repeat,[['','Does not repeat'],['daily','Every day'],['weekly','Every week'],['monthly','Every month']])}
+    ${area('Notes','note',t.note)}
+    ${itemEditor('Subtasks','subtasks',t.subtasks)}`,
+  f => {
+    const exam = isExam(f.project.value);
+    const next = {...t, title:f.title.value.trim(), date:f.date.value, slot:f.slot.value.trim(), projectId:f.project.value,
+      priority:f.priority.value, repeat:f.repeat.value, note:f.note.value.trim(), subtasks:readItems(form, 'subtasks', t.subtasks).items,
+      type: exam ? f.type.value : 'task', subjectId: exam ? f.subject.value : '',
+      unitIds: exam ? [...form.querySelectorAll('[name=unit]:checked')].map(c => c.value) : []};
+    if (exam && next.type === 'study' && !next.subjectId) return 'A study task needs a subject';
+    if (!next.title && !next.subjectId && !next.note && next.type !== 'rest') return 'Write a task name';
+    if (next.repeat && !next.date) return 'A repeating task needs a date';
+    if (next.repeat && next.type === 'study') return 'Study tasks cannot repeat. Change the type to Revision or Normal.';
+    if (next.date !== t.date) delete next.anchor;
+    const i = data.tasks.findIndex(x => x.id === next.id);
+    if (i >= 0 && data.tasks[i].date === next.date && data.tasks[i].slot === next.slot) data.tasks[i] = next;
+    else { if (i >= 0) data.tasks.splice(i, 1); place(next); }
+    trashRemoved('subs', next.id, readItems(form, 'subtasks', t.subtasks).removed);
+  });
+  const fill = () => {
+    const units = subject(form.elements.subject.value)?.units ?? [];
+    form.querySelector('#unitbox').innerHTML = units.map(u =>
+      `<label><input type="checkbox" name="unit" value="${esc(u.id)}" ${t.unitIds.includes(u.id)?'checked':''}>${esc(u.name)}</label>`).join('')
+      || '<span class="muted">No units</span>';
+  };
+  const showExam = () => form.querySelector('#exambox').hidden = !isExam(form.elements.project.value);
+  form.elements.subject.onchange = fill;
+  form.elements.project.onchange = showExam;
+  fill(); showExam();
+}
+
+function projectForm(p) {
+  const x = p ?? {name:'', icon:'projects', color:COLORS[1], target:''};
+  const radios = (name, list, value, inner) => `<div class="swatches">${list.map(v => `<label><input type="radio" name="${name}" value="${v}" ${v===value?'checked':''} aria-label="${v}"><span ${inner(v)}</span></label>`).join('')}</div>`;
+  openForm(p ? 'Edit project' : 'New project', `
+    ${field('Name','name',x.name,'text','autocomplete="off" placeholder="College, Coding, Fitness …"')}
+    <label>Icon</label>${radios('icon', PROJECT_ICONS, x.icon, v => `>${icon(v)}`)}
+    <label>Color</label>${radios('color', COLORS, x.color, v => `style="background:${v}">`)}
+    ${field('Target date (optional)','target',x.target,'date')}`,
+  f => {
+    const name = f.name.value.trim();
+    if (!name) return 'Enter a name';
+    const v = {name, icon:f.icon.value, color:f.color.value, target:f.target.value};
+    if (p) Object.assign(p, v); else data.projects.push(clean.projects({id:uid(), ...v}));
+  });
+}
+
+function habitForm(x) {
+  openForm(x ? 'Edit habit' : 'Add habit',
+    field('Habit','name',x?.name ?? '','text','autocomplete="off" placeholder="Exercise, coding practice …"') +
+    select('How often','freq',x?.freq ?? 'daily',[['daily','Daily'],['weekly','Weekly']]),
+  f => {
+    const name = f.name.value.trim();
+    if (!name) return 'Enter a name';
+    if (x) Object.assign(x, {name, freq:f.freq.value}); else data.habits.push(clean.habits({id:uid(), name, freq:f.freq.value}));
+  });
+}
+
+function memoForm(m) {
+  const form = openForm(m ? 'Edit note' : 'Add note',
+    field('Title','title',m?.title ?? '','text','autocomplete="off"') + area('Text','body',m?.body ?? '') +
+    itemEditor('Checklist','items',m?.items ?? []),
+  f => {
+    const read = readItems(form, 'items', m?.items ?? []);
+    const v = {title:f.title.value.trim(), body:f.body.value.trim(), items:read.items, updated:new Date().toISOString()};
+    if (!v.title && !v.body && !v.items.length) return 'Write something';
+    if (m) { Object.assign(m, v); trashRemoved('checks', m.id, read.removed); } else data.memos.push(clean.memos({id:uid(), ...v}));
+  });
+}
+
+function examForm(exam) {
+  if (!data.subjects.length) return toast('Add a subject first');
+  const e = exam ?? {subjectId:data.subjects[0].id, date:today(), start:'10:00', end:'13:00'};
+  openForm(exam ? 'Edit exam' : 'Add exam',
+    select('Subject','subject',e.subjectId, data.subjects.map(s => [s.id, s.name])) + field('Date','date',e.date,'date','required') +
+    field('Start time','start',e.start,'time') + field('End time','end',e.end,'time'),
+  f => {
+    if (!f.date.value) return 'Choose a date';
+    if (f.start.value && f.end.value && f.end.value <= f.start.value) return 'End time must be after start time';
+    const next = {id: exam?.id ?? uid(), subjectId:f.subject.value, date:f.date.value, start:f.start.value, end:f.end.value};
+    if (exam) data.exams[data.exams.findIndex(x => x.id === exam.id)] = next; else data.exams.push(next);
+  });
+}
+
+function routineForm(item) {
+  openForm(item ? 'Edit routine step' : 'Add routine step',
+    field('Time','time',item?.time ?? '') + field('Activity','text',item?.text ?? '','text','required'),
+  f => {
+    const text = f.text.value.trim(), time = f.time.value.trim();
+    if (!text) return 'Write the activity';
+    if (item) Object.assign(item, {time, text}); else data.routine.push({id:uid(), time, text});
+  });
+}
+
+function nameForm(title, value, apply) {
+  openForm(title, field('Name','name',value,'text','required autocomplete="off"'), f => {
+    const v = f.name.value.trim();
+    if (!v) return 'Enter a name';
+    apply(v);
+  });
+}
+
+/* ================= deleting, Trash and Undo ================= */
+let selecting = false, undoIds = [], undoTimer;
+const picked = new Set();
+const find = (list, id) => data[list].find(x => x.id === id);
+const LIST_OF = {task:'tasks', project:'projects', subject:'subjects', habit:'habits', memo:'memos', exam:'exams', routine:'routine', trash:'trash'};
+
+/* A "ref" points at one item: kind|id, or kind|ownerId|itemId. Returns its name, or null if it is gone. */
+function nameOf(ref) {
+  const [kind, a, b] = ref.split('|');
+  if (kind === 'subtask') return find('tasks', a)?.subtasks.find(x => x.id === b)?.text ?? null;
+  if (kind === 'check') return find('memos', a)?.items.find(x => x.id === b)?.text ?? null;
+  if (kind === 'unit') { const u = subject(a)?.units.find(x => x.id === b); return u ? subName(a) + ' ' + u.name : null; }
+  if (kind === 'day') { const h = find('habits', a); return h?.log.includes(b) ? `${h.name}, ${fmtDate(b)}` : null; }
+  const x = find(LIST_OF[kind], a);
+  if (!x) return null;
+  if (kind === 'task') return taskTitle(x);
+  if (kind === 'exam') return (subName(x.subjectId) || 'Unnamed') + ' exam';
+  if (kind === 'routine') return x.text;
+  if (kind === 'memo') return x.title || 'Note';
+  if (kind === 'trash') return x.label;
+  return x.name;
+}
+/* The trash button, or a tick box while selecting. */
+function del(...parts) {
+  const ref = parts.join('|'), name = esc(nameOf(ref));
+  if (selecting) return `<button type="button" class="del pick" data-pick="${esc(ref)}" aria-pressed="${picked.has(ref)}" aria-label="Select ${name}">${icon(picked.has(ref) ? 'picked' : 'box')}</button>`;
+  return `<button type="button" class="del" data-del="${esc(ref)}" aria-label="Delete ${name}">${icon('delete')}</button>`;
+}
+const openHistory = new Set();
+function historyList(h) {
+  if (!h.log.length) return '';
+  const all = [...h.log].reverse(), shown = openHistory.has(h.id) || selecting ? all : all.slice(0, 3);
+  return `<div class="muted" style="margin-top:8px">History</div>${shown.map(d => `<div class="task"><div class="grow">${fmtDate(d)}</div>${del('day', h.id, d)}</div>`).join('')}
+    ${all.length > 3 && !selecting ? btn('history', openHistory.has(h.id) ? 'up' : 'down', openHistory.has(h.id) ? 'Show less' : `Show all ${all.length}`, idAttr(h.id)) : ''}`;
+}
+
+/* A small question box. Resolves to the chosen value, or null for Cancel. */
+function ask(title, text, buttons) {
+  const box = $('#ask');
+  box.innerHTML = `<h3>${esc(title)}</h3><p class="pre">${esc(text)}</p>
+    <div class="row" style="flex-wrap:wrap"><button type="button" class="grow" data-answer="">Cancel</button>${buttons.map(([v,l]) => `<button type="button" class="grow primary" data-answer="${v}">${l}</button>`).join('')}</div>`;
+  return new Promise(done => {
+    let answer = null;
+    box.querySelectorAll('[data-answer]').forEach(b => b.onclick = () => { answer = b.dataset.answer || null; box.close(); });
+    box.addEventListener('close', () => done(answer), {once:true});
+    box.showModal();
+  });
+}
+
+/* Makes a Trash entry. Call it before removing, so positions are remembered. Returns its id. */
+function toTrash(kind, label, add, extra={}) {
+  const pos = {};
+  for (const k in add) for (const item of add[k]) pos[item.id] = data[k].findIndex(x => x.id === item.id);
+  const entry = {id:uid(), kind, label, at:new Date().toISOString(), add:structuredClone(add), units:[], relink:[], pos, subs:[], checks:[], days:[], patch:[], spawned:'', ...extra};
+  data.trash.unshift(entry);
+  return entry.id;
+}
+const without = (list, items) => { const ids = new Set(items.map(x => x.id)); data[list] = data[list].filter(x => !ids.has(x.id)); };
+
+/* True when something else in the selection already takes this item with it. */
+function covered(ref, set) {
+  const [kind, a] = ref.split('|'), exam = examProj(), allExams = exam && set.has('project|' + exam.id);
+  if (kind === 'subtask') return set.has('task|' + a) || covered('task|' + a, set);
+  if (kind === 'check') return set.has('memo|' + a);
+  if (kind === 'day') return set.has('habit|' + a);
+  if (kind === 'unit') return set.has('subject|' + a) || allExams;
+  if (kind === 'subject' || kind === 'routine') return allExams;
+  if (kind === 'exam') return allExams || set.has('subject|' + find('exams', a)?.subjectId);
+  if (kind === 'task') { const t = find('tasks', a); return !!t && (set.has('project|' + t.projectId) || set.has('subject|' + t.subjectId)); }
+  return false;
+}
+
+function deleteTask(t, scope) {
+  const before = data.tasks.filter(x => x.nextId === t.id);
+  const patch = before.map(x => ({taskId:x.id, repeat:x.repeat, nextId:x.nextId}));
+  const gone = [t];
+  let spawned = '';
+  if (scope === 'future') {
+    for (let n = find('tasks', t.nextId); n && !gone.includes(n); n = find('tasks', n.nextId)) gone.push(n);
+    before.forEach(x => { x.repeat = ''; delete x.nextId; });
+  } else if (t.repeat && t.date && !t.nextId) {
+    /* "Only this day": the series carries on from the next date. */
+    const anchor = t.anchor ?? parseDate(t.date).getDate();
+    const next = {...t, id:uid(), date:stepDate(t.date, t.repeat, anchor), anchor, done:false, subtasks:t.subtasks.map(x => ({...x, id:uid(), done:false}))};
+    spawned = next.id;
+    delete next.wip;
+    place(next);
+    before.forEach(x => x.nextId = next.id);
+  }
+  const id = toTrash('Task', taskTitle(t), {tasks:gone}, {patch, spawned});
+  without('tasks', gone);
+  return id;
+}
+
+/* Moves one item to Trash and returns the Trash entry id. */
+function deleteOne(ref, scope) {
+  const [kind, a, b] = ref.split('|');
+  if (kind === 'trash') { data.trash = data.trash.filter(x => x.id !== a); return null; }
+  const name = nameOf(ref);
+  if (name === null) return null;
+  if (kind === 'task') return deleteTask(find('tasks', a), scope);
+  if (kind === 'subtask' || kind === 'check') {
+    const owner = find(kind === 'check' ? 'memos' : 'tasks', a), list = kind === 'check' ? owner.items : owner.subtasks;
+    const index = list.findIndex(x => x.id === b);
+    const id = toTrash(kind === 'check' ? 'Checklist item' : 'Subtask', name, {}, {[kind === 'check' ? 'checks' : 'subs']:[{ownerId:a, index, item:{...list[index]}}]});
+    list.splice(index, 1);
+    return id;
+  }
+  if (kind === 'day') {
+    const h = find('habits', a);
+    const id = toTrash('Habit history', name, {}, {days:[{habitId:a, date:b}]});
+    h.log = h.log.filter(d => d !== b);
+    return id;
+  }
+  if (kind === 'unit') {
+    const s = subject(a), index = s.units.findIndex(u => u.id === b);
+    const using = data.tasks.filter(t => t.unitIds.includes(b));
+    const gone = using.filter(t => t.unitIds.length === 1 && !t.note && !t.title);
+    const id = toTrash('Unit', name, {tasks:gone}, {units:[{subjectId:a, index, unit:{...s.units[index]}}],
+      relink: using.filter(t => !gone.includes(t)).map(t => ({taskId:t.id, unitId:b}))});
+    s.units.splice(index, 1);
+    without('tasks', gone);
+    using.forEach(t => t.unitIds = t.unitIds.filter(x => x !== b));
+    return id;
+  }
+  const item = find(LIST_OF[kind], a), add = {[LIST_OF[kind]]:[item]};
+  if (kind === 'project') {
+    add.tasks = data.tasks.filter(t => t.projectId === a);
+    if (item.kind === 'exam') Object.assign(add, {subjects:[...data.subjects], exams:[...data.exams], routine:[...data.routine]});
+  }
+  if (kind === 'subject') {
+    add.tasks = data.tasks.filter(t => t.subjectId === a);
+    add.exams = data.exams.filter(e => e.subjectId === a);
+  }
+  const id = toTrash({task:'Task', project:'Project', subject:'Subject', habit:'Habit', memo:'Note', exam:'Exam', routine:'Routine row'}[kind], name, add);
+  for (const k in add) without(k, add[k]);
+  return id;
+}
+
+/* What is inside a project or subject, for the question before deleting. */
+function inside(refs) {
+  const lines = [];
+  for (const ref of refs) {
+    const [kind, a] = ref.split('|');
+    if (kind === 'project') {
+      const p = find('projects', a), exam = p.kind === 'exam';
+      const units = exam ? data.subjects.reduce((n,s) => n + s.units.length, 0) : 0;
+      lines.push(`${p.name}: ${plural(data.tasks.filter(t => t.projectId === a).length,'task')} and ${plural(units,'unit')} inside` +
+        (exam ? `, plus ${plural(data.subjects.length,'subject')}, ${plural(data.exams.length,'exam')} and ${plural(data.routine.length,'routine row')}` : ''));
+    }
+    if (kind === 'subject') lines.push(`${subName(a)}: ${plural(data.tasks.filter(t => t.subjectId === a).length,'task')} and ${plural(subject(a).units.length,'unit')} inside, plus ${plural(data.exams.filter(e => e.subjectId === a).length,'exam')}`);
+    if (kind === 'unit') {
+      const id = ref.split('|')[2], n = data.tasks.filter(t => t.unitIds.includes(id)).length;
+      if (n) lines.push(`${nameOf(ref)} is used by ${plural(n,'task')}. A task with nothing else left goes to Trash too.`);
+    }
+  }
+  return lines.join('\n');
+}
+
+async function requestDelete(refs) {
+  const all = [...new Set(refs)].filter(r => nameOf(r) !== null), set = new Set(all);
+  const list = all.filter(r => !covered(r, set));
+  if (!list.length) return toast('Nothing selected');
+  const what = list.length === 1 ? `"${nameOf(list[0])}"` : plural(list.length, 'item');
+  if (list[0].startsWith('trash|')) {
+    if (!await ask(`Delete ${what} forever?`, 'This cannot be undone.', [['yes','Delete']])) return;
+    list.forEach(r => deleteOne(r));
+    stopSelecting(); commit(); return toast('Deleted forever');
+  }
+  const repeating = list.some(r => r.startsWith('task|') && find('tasks', r.split('|')[1]).repeat);
+  const text = [inside(list), 'It moves to Trash, where you can restore it.', repeating ? 'This includes a repeating task. What should be deleted?' : ''].filter(Boolean).join('\n\n');
+  const scope = await ask(`Delete ${what}?`, text, repeating ? [['one','Only this day'], ['future','This and future days']] : [['yes','Delete']]);
+  if (!scope) return;
+  const ids = list.map(r => deleteOne(r, scope)).filter(Boolean);
+  stopSelecting();
+  if (route.view === 'task' && !find('tasks', route.id)) history.back();
+  else if (route.view === 'project' && !project(route.id)) go({tab:'projects'}); else render();
+  save();
+  showUndo(ids);
+}
+
+/* Puts one Trash entry back. Returns why not, or '' when done. */
+function putBack(entry) {
+  if (entry.units.some(u => !subject(u.subjectId) && !entry.add.subjects?.some(s => s.id === u.subjectId))) return 'Restore its subject first';
+  if (entry.subs.some(c => !find('tasks', c.ownerId))) return 'Restore its task first';
+  if (entry.checks.some(c => !find('memos', c.ownerId))) return 'Restore its note first';
+  if (entry.days.some(d => !find('habits', d.habitId))) return 'Restore its habit first';
+  const at = item => entry.pos[item.id] ?? Infinity;
+  for (const k of LISTS) for (const item of [...(entry.add[k] ?? [])].sort((x,y) => at(x) - at(y))) {
+    if (!find(k, item.id)) data[k].splice(Math.min(at(item), data[k].length), 0, structuredClone(item));
+  }
+  for (const u of entry.units) { const s = subject(u.subjectId); if (!s.units.some(x => x.id === u.unit.id)) s.units.splice(u.index, 0, u.unit); }
+  for (const [rows, list, key] of [[entry.subs,'tasks','subtasks'], [entry.checks,'memos','items']])
+    for (const c of rows) { const items = find(list, c.ownerId)[key]; if (!items.some(x => x.id === c.item.id)) items.splice(c.index, 0, c.item); }
+  for (const d of entry.days) { const h = find('habits', d.habitId); if (!h.log.includes(d.date)) h.log = [...h.log, d.date].sort(); }
+  for (const r of entry.relink) {
+    /* The task may itself be in Trash; then fix the copy waiting there. */
+    const tasks = [find('tasks', r.taskId), ...data.trash.flatMap(x => x.add.tasks ?? []).filter(t => t.id === r.taskId)].filter(Boolean);
+    for (const t of tasks) if (!t.unitIds.includes(r.unitId)) t.unitIds.push(r.unitId);
+  }
+  for (const p of entry.patch) {
+    const t = find('tasks', p.taskId);
+    if (t) { t.repeat = p.repeat; if (p.nextId) t.nextId = p.nextId; else delete t.nextId; }
+  }
+  const extra = entry.spawned && find('tasks', entry.spawned);
+  if (extra) {
+    if (!extra.done && !extra.nextId) without('tasks', [extra]);
+    else { const t = find('tasks', entry.add.tasks[0].id); if (t) t.nextId = extra.id; }
+  }
+  data.trash = data.trash.filter(x => x !== entry);
+  return '';
+}
+/* Restores several, newest first, going round again for items that waited for a parent. */
+function restoreEntries(ids) {
+  let waiting = data.trash.filter(x => ids.includes(x.id)), reason = '', moved = true;
+  const total = waiting.length;
+  while (waiting.length && moved) {
+    moved = false;
+    waiting = waiting.filter(entry => { const why = putBack(entry); if (why) { reason = why; return true; } moved = true; return false; });
+  }
+  stopSelecting(); commit();
+  toast(waiting.length ? reason : total > 1 ? `Restored ${total} items` : 'Restored');
+}
+async function requestRestore(ids) {
+  if (!ids.length) return toast('Nothing selected');
+  const what = ids.length === 1 ? `"${find('trash', ids[0]).label}"` : plural(ids.length, 'item');
+  if (await ask(`Restore ${what}?`, 'It goes back where it was.', [['yes','Restore']])) restoreEntries(ids);
+}
+
+function showUndo(ids) {
+  if (!ids.length) return;
+  undoIds = ids;
+  $('#toast').textContent = '';
+  $('#undobar').innerHTML = `<span class="grow">${ids.length === 1 ? 'Moved to Trash' : ids.length + ' items moved to Trash'}</span><button class="primary" data-undo>Undo</button>`;
+  $('#undobar').hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndo, 10000);
+}
+function hideUndo() { $('#undobar').hidden = true; undoIds = []; }
+
+/* ---- Select mode ---- */
+function stopSelecting() { selecting = false; picked.clear(); }
+function drawSelection() {
+  document.body.classList.toggle('selecting', selecting);
+  $('#selectbtn').hidden = selecting || !$('#main').querySelector('[data-del]');
+  $('#selbar').hidden = !selecting;
+  if (!selecting) return;
+  const trash = route.view === 'trash';
+  $('#selbar').innerHTML = `<div class="muted" style="text-align:center;margin-bottom:6px">${picked.size} selected</div><div class="row">
+    <button data-bar="all">Select all</button><button data-bar="cancel">Cancel</button>
+    ${trash ? '<button data-bar="restore">Restore</button>' : ''}<button class="danger" data-bar="delete">Delete</button></div>`;
+}
+function pick(ref) { picked.has(ref) ? picked.delete(ref) : picked.add(ref); render(); }
+$('#selectbtn').onclick = () => { selecting = true; picked.clear(); hideUndo(); render(); };
+
+/* ================= backup ================= */
+function download(text, name) {
+  const url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+  const a = Object.assign(document.createElement('a'), {href:url, download:name});
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+function backup() {
+  data.lastBackup = new Date().toISOString();
+  download(JSON.stringify({...data, exportedAt:data.lastBackup}, null, 2), `my-day-backup-${today()}.json`);
+  commit(); toast('Backup saved to Downloads');
+}
+const summary = d => `${plural(d.projects.length,'project')}, ${plural(d.tasks.length,'task')}, ${plural(d.habits.length,'habit')}, ${plural(d.memos.length,'note')}, ${plural(d.exams.length,'exam')}, ${d.trash.length} in Trash`;
+/* Replaces everything, but first keeps a copy of the current data for Undo. */
+async function replaceData(next, message) {
+  const copy = JSON.stringify(data);
+  try { await put('previous', copy); }
+  catch { return toast('Could not keep a safety copy, so nothing was changed'); }
+  previous = copy;
+  next.lastBackup = data.lastBackup;
+  stopSelecting(); hideUndo();
+  data = next; commit(); toast(message);
+}
+async function chooseRestore(file) {
+  let raw, next;
+  try { raw = JSON.parse(await file.text()); next = normalize(raw); }
+  catch { return toast('That is not a valid planner backup'); }
+  const when = raw.exportedAt ? fmtWhen(raw.exportedAt) : 'date not recorded';
+  const body = `<p><b>Backup file</b> (${esc(when)})<br>${summary(next)}</p>
+    <p class="muted">Projects: ${next.projects.map(p => esc(p.name)).join(', ') || 'none'}</p>` + (canSave ? `<p><b>On this phone now</b><br>${summary(data)}</p>
+    <p class="muted">Restoring replaces everything on this phone. You can undo it in Settings.</p>` : '');
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<h3>Restore this backup?</h3>${body}<div class="row"><button class="grow" data-cancel>Cancel</button><button class="primary grow" data-ok>Replace my data</button></div>`;
+  dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+  dlg.querySelector('[data-ok]').onclick = () => { dlg.close(); canSave ? replaceData(next, 'Backup restored') : rescue(next); };
+  dlg.showModal();
+}
+$('#file').onchange = ev => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (file) chooseRestore(file);
+};
+
+/* ================= actions ================= */
+const byId = (list, el) => data[list].find(x => x.id === el.dataset.id);
+const actions = {
+  open: el => go({tab:'more', view:el.dataset.v}),
+  openProject: el => { ui.examTab = 'timetable'; go({tab: route.tab === 'today' ? 'projects' : route.tab, view:'project', id:el.dataset.id}); },
+  seg: el => { ui[el.dataset.name] = el.dataset.v; render(); },
+  month: el => { const [y,m] = ui.month.split('-').map(Number); ui.month = ymd(new Date(y, m-1 + +el.dataset.v, 1)).slice(0,7); ui.day = ui.month + '-01'; render(); },
+  pickDay: el => { ui.day = el.dataset.v; render(); },
+  goToday: () => { ui.day = today(); ui.month = ui.day.slice(0,7); render(); },
+
+  openTask: el => go({tab:route.tab, view:'task', id:el.dataset.id}),
+  wip: el => { const t = byId('tasks', el); setStatus(t, t.wip ? 'todo' : 'wip'); commit(); },
+  done: el => { const t = byId('tasks', el); setStatus(t, t.done ? 'todo' : 'done'); commit(); },
+  delete: el => requestDelete(['task|' + el.dataset.id]),
+  addTask: el => taskForm(null, el.dataset.date, el.dataset.project),
+  editTask: el => taskForm(byId('tasks', el)),
+  up: el => moveTask(el, -1),
+  down: el => moveTask(el, 1),
+
+  addProject: () => projectForm(),
+  editProject: el => projectForm(byId('projects', el)),
+  archive: el => { const p = byId('projects', el); p.archived = !p.archived; commit(); toast(p.archived ? 'Archived. Find it under Projects.' : 'Unarchived'); },
+  addHabit: () => habitForm(),
+  editHabit: el => habitForm(byId('habits', el)),
+  history: el => { openHistory.has(el.dataset.id) ? openHistory.delete(el.dataset.id) : openHistory.add(el.dataset.id); render(); },
+  habitDay: el => { toggleHabit(byId('habits', el), el.dataset.v); commit(); },
+
+  addMemo: () => memoForm(),
+  editMemo: el => memoForm(byId('memos', el)),
+  pin: el => { const m = byId('memos', el); m.pinned = !m.pinned; commit(); },
+
+  addExam: () => examForm(),
+  editExam: el => examForm(byId('exams', el)),
+  addRoutine: () => routineForm(),
+  editRoutine: el => routineForm(byId('routine', el)),
+  rUp: el => { const i = data.routine.findIndex(r => r.id === el.dataset.id); swap(data.routine, i, i-1); },
+  rDown: el => { const i = data.routine.findIndex(r => r.id === el.dataset.id); swap(data.routine, i, i+1); },
+
+  addSubject: () => openForm('Add subject',
+    field('Subject name','name','','text','required autocomplete="off"') + field('Number of units','count',5,'number','min="0" max="30"'),
+    f => {
+      const name = f.name.value.trim();
+      if (!name) return 'Enter a name';
+      const n = Math.min(30, Math.max(0, parseInt(f.count.value, 10) || 0));
+      data.subjects.push({id:uid(), name, units: Array.from({length:n}, (_,i) => ({id:uid(), name:'Unit '+(i+1)}))});
+    }),
+  renSubject: el => { const s = byId('subjects', el); nameForm('Rename subject', s.name, v => s.name = v); },
+  addUnit: el => { const s = subject(el.dataset.sub); nameForm('Add unit to '+s.name, 'Unit '+(s.units.length+1), v => s.units.push({id:uid(), name:v})); },
+  renUnit: el => { const u = subject(el.dataset.sub).units.find(u => u.id === el.dataset.id); nameForm('Rename unit', u.name, v => u.name = v); },
+  restoreItem: el => requestRestore([el.dataset.id]),
+  emptyTrash: async () => { if (await ask(`Empty Trash?`, `${plural(data.trash.length,'item')} will be deleted forever.`, [['yes','Delete']])) { data.trash = []; commit(); } },
+
+  persist: async () => { await askPersist(); render(); toast(persisted ? 'Granted' : 'The browser did not grant it yet'); },
+  backup,
+  restore: () => $('#file').click(),
+  undoReplace: () => { if (confirm('Go back to the data from before the last restore or reset?')) replaceData(normalize(JSON.parse(previous)), 'Previous data is back'); },
+  reset: () => {
+    if (confirm('Reset everything to the default data?\n\nAll your projects, tasks, habits, notes and Trash are removed. Back up first if unsure.'))
+      replaceData(defaults(), 'Reset done');
+  },
+
+  rescueFile: () => $('#file').click(),
+  rescueOld: () => {
+    if (!confirm('Use the old saved copy? Changes made after the move to the new storage will not be in it.')) return;
+    try { rescue(normalize(JSON.parse(oldCopy()))); } catch { toast('The old copy cannot be read'); }
+  },
+  rescueDownload: async () => {
+    let text; try { text = db && await get('data'); } catch {}
+    text ||= oldCopy();
+    text ? download(text, `my-day-recovered-${today()}.json`) : toast('Nothing is stored');
+  },
+  rescueFresh: () => { if (confirm('Start with default data? Restore a backup instead if you have one.')) rescue(defaults()); }
+};
+
+function swap(list, i, j) { if (i >= 0 && j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; commit(); } }
+/* Swaps with the neighbour shown on screen. */
+function moveTask(el, dir) {
+  const rows = [...el.closest('.card').querySelectorAll('.task[data-tid]')].map(x => x.dataset.tid);
+  const other = rows[rows.indexOf(el.dataset.id) + dir];
+  if (other) swap(data.tasks, data.tasks.findIndex(t => t.id === el.dataset.id), data.tasks.findIndex(t => t.id === other));
+}
+function toggleHabit(h, date) { h.log = h.log.includes(date) ? h.log.filter(d => d !== date) : [...h.log, date].sort(); }
+
+document.addEventListener('click', ev => {
+  const hit = name => ev.target.closest(`[data-${name}]`);
+  if (hit('del')) return requestDelete([hit('del').dataset.del]);
+  if (hit('pick')) return pick(hit('pick').dataset.pick);
+  if (hit('undo')) { const ids = undoIds; hideUndo(); return restoreEntries(ids); }
+  if (hit('drop')) {
+    const row = ev.target.closest('[data-row]');
+    return ask(`Delete "${row.querySelector('input').value}"?`, 'It moves to Trash when you save.', [['yes','Delete']]).then(yes => { if (yes) row.hidden = true; });
+  }
+  if (hit('bar')) {
+    const what = hit('bar').dataset.bar;
+    if (what === 'cancel') { stopSelecting(); return render(); }
+    if (what === 'all') { $('#main').querySelectorAll('[data-pick]').forEach(b => picked.add(b.dataset.pick)); return render(); }
+    if (what === 'delete') return requestDelete([...picked]);
+    return requestRestore([...picked].map(r => r.split('|')[1]));
+  }
+  const nav = ev.target.closest('[data-tab]');
+  if (nav) { ui.status = 'all'; return go({tab:nav.dataset.tab}); }
+  const el = ev.target.closest('[data-act]');
+  if (!el) return;
+  if (selecting && ['openTask','editTask','openProject'].includes(el.dataset.act)) {
+    const box = (el.closest('.task') ?? el).querySelector('[data-pick]');
+    return box && pick(box.dataset.pick);
+  }
+  actions[el.dataset.act](el);
+});
+/* a task title can also be opened from a keyboard */
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('[data-act=openTask]')) ev.target.click(); });
+document.addEventListener('submit', ev => {
+  const q = ev.target.closest('[data-quick]');
+  if (!q) return;
+  ev.preventDefault();
+  const title = q.elements.title.value.trim();
+  if (!title) return toast('Type a task name');
+  const exam = project(q.dataset.project)?.kind === 'exam';
+  place(newTask({title, date:q.dataset.date, projectId:q.dataset.project, type: exam ? 'revision' : 'task'}));
+  ui.status = 'all';
+  commit(); toast('Added');
+});
+document.addEventListener('change', ev => {
+  const el = ev.target, d = el.dataset;
+  if (d.check) setDone(data.tasks.find(t => t.id === d.check), el.checked);
+  else if (d.subcheck) data.tasks.find(t => t.id === d.subcheck).subtasks.find(s => s.id === d.item).done = el.checked;
+  else if (d.memocheck) data.memos.find(m => m.id === d.memocheck).items.find(i => i.id === d.item).done = el.checked;
+  else if (d.habit) toggleHabit(data.habits.find(h => h.id === d.habit), d.date);
+  else if (d.field === 'theme') data.theme = el.value;
+  else return;
+  commit();
+});
+/* Text fields save on every keystroke, without redrawing (keeps the keyboard open). */
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'search') { ui.search = ev.target.value; $('#memolist').innerHTML = memoList(); return; }
+  const f = ev.target.dataset.field;
+  if (f && f !== 'theme') { data[f] = ev.target.value; save(); applyChrome(); }
+});
+$('#backbtn').onclick = () => history.back();
+$('#themebtn').onclick = () => {
+  if (!canSave) return;
+  data.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  commit();
+};
+darkQuery.addEventListener('change', () => canSave && applyChrome());
+
+/* Refresh countdowns and the date, unless the user is typing. */
+function refresh() {
+  const typing = document.activeElement?.matches('input[type=text],input[type=search],textarea,select') || $('[data-quick] input')?.value;
+  if (!$('#dlg').open && !$('#ask').open && !typing) render();
+}
+setInterval(refresh, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+/* ================= start, install and offline support ================= */
+if (location.protocol.startsWith('http')) navigator.serviceWorker?.register('sw.js').catch(() => {});
+start();
+</script>
+</body>
+</html>
