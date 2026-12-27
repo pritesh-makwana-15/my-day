@@ -84,6 +84,19 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .swatches span{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);color:var(--text)}
 .swatches input:checked+span{outline:3px solid var(--text);outline-offset:-3px}
 .banner{border-color:var(--warn)}
+.tag.wip{background:var(--warn);color:var(--card)}
+.task.wip{border-left:4px solid var(--warn);padding-left:8px}
+button.wipbtn{min-height:36px;padding:2px 14px;font-size:.8rem;font-weight:700;color:var(--warn);border-color:var(--warn);margin-right:auto}
+button.wipbtn[aria-pressed=true],.taskbar button[data-v=wip][aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:var(--card)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0 0}
+.facts dt{color:var(--muted);font-size:.85rem}
+.facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.taskbar{position:fixed;left:8px;right:8px;margin:0 auto;max-width:624px;bottom:calc(68px + env(safe-area-inset-bottom));display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;z-index:6}
+.taskbar button{flex:1;min-width:0;flex-direction:column;gap:2px;min-height:58px;padding:4px 2px;font-size:.85rem;font-weight:600}
+.taskbar button[data-v=done][aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:var(--card)}
+body.detail{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+body.detail #toast{bottom:calc(154px + env(safe-area-inset-bottom))}
+body.selecting .taskbar{display:none}
 button.del{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;flex:none;border:0;background:none;color:var(--bad);align-self:flex-start}
 .row>button.del{align-self:center}
 .del .ic{width:22px;height:22px}
@@ -160,6 +173,7 @@ const PATHS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   box: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
   picked: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>',
   archive: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
   pin: '<path d="M9 3h6l-1 7 3 3H7l3-3zM12 13v8"/>',
   habits: '<path d="M17 3l4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3"/>',
@@ -216,6 +230,7 @@ const clean = {
       type: ['study','revision','rest','task'].includes(t.type) ? t.type : 'task', note:str(t.note), done:t.done === true,
       projectId:str(t.projectId), title:str(t.title), priority: ['low','med','high'].includes(t.priority) ? t.priority : '',
       subtasks: checklist(t.subtasks), repeat: ['daily','weekly','monthly'].includes(t.repeat) ? t.repeat : ''};
+    if (t.wip === true && !out.done) out.wip = true;
     if (str(t.nextId)) out.nextId = t.nextId;
     if (Number.isInteger(t.anchor)) out.anchor = t.anchor;
     return out;
@@ -486,12 +501,13 @@ function stepDate(date, repeat, anchor) {
 /* Ticking a repeating task creates the next one; unticking removes it again if untouched. */
 function setDone(t, done) {
   t.done = done;
+  if (done) delete t.wip;
   if (done && t.repeat && t.date && !t.nextId) {
     const anchor = t.anchor ?? parseDate(t.date).getDate();
     let date = stepDate(t.date, t.repeat, anchor);
     while (date < today()) date = stepDate(date, t.repeat, anchor);
     const next = {...t, id:uid(), date, anchor, done:false, subtasks: t.subtasks.map(s => ({...s, id:uid(), done:false}))};
-    delete next.nextId;
+    delete next.nextId; delete next.wip;
     t.nextId = next.id;
     place(next);
   } else if (!done && t.nextId) {
@@ -499,6 +515,17 @@ function setDone(t, done) {
     delete t.nextId;
   }
 }
+
+const statusOf = t => t.done ? 'done' : t.wip ? 'wip' : 'todo';
+const STATUS = {todo:'To Do', wip:'WIP', done:'Done'};
+function setStatus(t, status) {
+  setDone(t, status === 'done');
+  if (status === 'wip') t.wip = true; else delete t.wip;
+}
+const shown = list => ui.status === 'all' ? list : list.filter(t => statusOf(t) === ui.status);
+const filterBar = () => seg('status', ui.status, [['all','All'], ...Object.entries(STATUS)]);
+const none = text => empty(ui.status === 'all' ? text : `No ${STATUS[ui.status]} tasks here.`);
+const wipButton = t => `<button type="button" class="wipbtn" data-act="wip" ${idAttr(t.id)} aria-pressed="${!!t.wip}" aria-label="Work in progress: ${esc(taskTitle(t))}">WIP</button>`;
 
 function examStatus(e) {
   const now = new Date();
@@ -531,19 +558,19 @@ function taskHTML(t, o={}) {
   const p = project(t.projectId);
   const head = t.title || [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ');
   const meta = [o.showDate && t.date ? fmtDate(t.date) : '', t.slot].filter(Boolean).map(esc);
-  if (p && !o.hideProject) meta.push(`<span class="dot" style="background:${p.color}"></span>${esc(p.name)}`);
-  const tag = (t.type === 'rest' ? '<span class="tag">Rest</span>' : t.type === 'revision' ? '<span class="tag">Revision</span>' : '')
+  if (p && !o.hideProject) meta.push(`<span style="white-space:nowrap"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`);
+  const tag = (t.wip ? '<span class="tag wip">WIP</span>' : '') + (t.type === 'rest' ? '<span class="tag">Rest</span>' : t.type === 'revision' ? '<span class="tag">Revision</span>' : '')
     + (t.priority ? `<span class="tag ${t.priority}">${{low:'Low',med:'Medium',high:'High'}[t.priority]}</span>` : '')
     + (t.repeat ? `<span class="tag">${{daily:'Daily',weekly:'Weekly',monthly:'Monthly'}[t.repeat]}</span>` : '');
   const extra = t.title ? [subName(t.subjectId), unitLabels(t)].filter(Boolean).join(' ') : '';
   const note = [extra, head ? t.note : ''].filter(Boolean).join('\n');
-  return `<div class="task ${t.done?'done':''}" data-tid="${esc(t.id)}">
+  return `<div class="task ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
     <input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
-    <div class="grow"><div class="link" data-act="editTask" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${tag}</div><div class="muted">${meta.join(' · ')}</div>
+    <div class="grow"><div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${tag}</div><div class="muted">${meta.join(' · ')}</div>
     ${note ? `<div class="muted pre">${esc(note)}</div>` : ''}</div>
     ${t.subtasks.map(s => `<div class="subrow"><label class="sub ${s.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(s.id)}" ${s.done?'checked':''}><span>${esc(s.text)}</span></label>${del('subtask', t.id, s.id)}</div>`).join('')}
-    ${o.edit ? `<div class="actions">${o.move ? btn('up','up','',`${idAttr(t.id)} aria-label="Move up" ${o.first?'disabled':''}`) + btn('down','down','',`${idAttr(t.id)} aria-label="Move down" ${o.last?'disabled':''}`) : ''}
-      ${btn('editTask','edit','Edit / Move',idAttr(t.id))}</div>` : ''}
+    <div class="actions">${t.done ? '' : wipButton(t)}${o.edit ? `${o.move ? btn('up','up','',`${idAttr(t.id)} aria-label="Move up" ${o.first?'disabled':''}`) + btn('down','down','',`${idAttr(t.id)} aria-label="Move down" ${o.last?'disabled':''}`) : ''}
+      ${btn('editTask','edit','Edit / Move',idAttr(t.id))}` : ''}</div>
     </div>${del('task', t.id)}</div>`;
 }
 const taskList = (list, o={}) => list.map((t,i) => taskHTML(t, {...o, first:i===0, last:i===list.length-1})).join('');
@@ -586,12 +613,14 @@ const examViews = {
     const dates = [...new Set([...mine.map(t => t.date), ...data.exams.map(e => e.date)])].filter(Boolean).sort();
     let h = `<h2>Study plan</h2>${btn('addTask','add','Add task',`data-date="${d}" data-project="${p.id}"`,'primary wide')}`;
     for (const date of dates) {
+      if (ui.status !== 'all' && !shown(mine.filter(t => t.date === date)).length) continue;
       h += `<h2>${fmtDate(date)}${date === d ? ' · Today' : ''}</h2><div class="card day ${date<d?'past':date===d?'today':''}" data-day="${date}">${
         data.exams.filter(e => e.date === date).map(examLine).join('')}${
-        taskList(mine.filter(t => t.date === date), {edit:true, move:true, hideProject:true})}
+        taskList(shown(mine.filter(t => t.date === date)), {edit:true, move:true, hideProject:true})}
         ${btn('addTask','add','Add to this day',`data-date="${date}" data-project="${p.id}"`)}</div>`;
     }
-    const some = mine.filter(t => !t.date);
+    const some = shown(mine.filter(t => !t.date));
+    if (ui.status !== 'all' && !shown(mine).length) h += `<div class="card">${none('')}</div>`;
     if (some.length) h += `<h2>Someday</h2><div class="card">${taskList(some, {edit:true, hideProject:true})}</div>`;
     return h;
   },
@@ -618,12 +647,16 @@ const examViews = {
 };
 
 /* ================= screens ================= */
-const ui = {calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', search:''};
+const ui = {status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', search:''};
 const views = {
   today() {
     const d = today(), list = tasksOn(d), exams = examsOn(d);
     const pending = liveTasks().filter(t => !t.done && t.date && t.date < d && t.type !== 'rest').sort((a,b) => a.date.localeCompare(b.date));
-    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')} · ${fmtDate(d)}</h2>`;
+    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')} · ${fmtDate(d)}</h2>${filterBar()}`;
+    /* With no filter, tasks in progress are gathered at the top instead of in the lists below. */
+    const rest = l => ui.status === 'all' ? l.filter(t => !t.wip) : shown(l);
+    const wip = liveTasks().filter(t => t.wip);
+    if (ui.status === 'all' && wip.length) h += `<h2>Work in Progress (${wip.length})</h2><div class="card">${taskList(wip, {showDate:true})}</div>`;
     if (backupDue()) h += `<div class="card banner"><b>${data.lastBackup ? 'Your last backup is over a day old' : 'You have not backed up yet'}</b>
       ${btn('backup','export','Backup to phone','','wide')}</div>`;
     const next = examsActive() && sortedExams().find(e => !examStatus(e).over);
@@ -633,22 +666,22 @@ const views = {
         <div class="count">${esc(subName(next.subjectId))} exam<br>${examStatus(next).text}</div>${del('exam', next.id)}</div>${bar(p)}</div>`;
     }
     h += `<h2>Today's tasks (${list.filter(t=>t.done).length}/${list.length} done)</h2><div class="card">${quickAdd(d,'')}${
-      exams.map(examLine).join('') + taskList(list) || empty('Nothing planned for today.')}</div>`;
+      exams.map(examLine).join('') + taskList(rest(list)) || none(list.length ? 'All of today\'s tasks are in progress.' : 'Nothing planned for today.')}</div>`;
     const due = data.habits.filter(x => x.freq === 'daily' || !doneNow(x) || x.log.includes(d));
     if (due.length) h += `<h2>Habits</h2><div class="card">${due.map(x => `<div class="task ${x.log.includes(d)?'done':''}">
       <input type="checkbox" data-habit="${esc(x.id)}" data-date="${d}" ${x.log.includes(d)?'checked':''} aria-label="Done: ${esc(x.name)}">
       <div class="grow"><div class="title">${esc(x.name)}</div><div class="muted">${x.freq === 'weekly' ? 'Weekly' : 'Daily'} · ${streakText(x)}</div></div>${del('habit', x.id)}</div>`).join('')}</div>`;
-    h += `<h2>Pending from earlier (${pending.length})</h2><div class="card">${taskList(pending, {showDate:true, edit:true}) || empty('You are all caught up')}</div>`;
+    h += `<h2>Pending from earlier (${pending.length})</h2><div class="card">${taskList(rest(pending), {showDate:true, edit:true}) || none('You are all caught up')}</div>`;
     const pinned = data.memos.filter(m => m.pinned);
     if (pinned.length) h += `<h2>Pinned notes</h2>${pinned.map(memoCard).join('')}`;
     return h;
   },
 
   calendar() {
-    let h = seg('calMode', ui.calMode, [['month','Month'],['someday','Someday']]);
+    let h = seg('calMode', ui.calMode, [['month','Month'],['someday','Someday']]) + filterBar();
     if (ui.calMode === 'someday') {
       const list = liveTasks().filter(t => !t.date);
-      return h + `<h2>Someday (no date)</h2><div class="card">${quickAdd('','')}${taskList(list, {edit:true}) || empty('Nothing here yet.')}</div>`;
+      return h + `<h2>Someday (no date)</h2><div class="card">${quickAdd('','')}${taskList(shown(list), {edit:true}) || none('Nothing here yet.')}</div>`;
     }
     const [y,m] = ui.month.split('-').map(Number), first = `${ui.month}-01`;
     const count = new Date(y, m, 0).getDate(), lead = (parseDate(first).getDay() + 6) % 7;
@@ -663,7 +696,24 @@ const views = {
     h += `</div>${btn('goToday','today','Go to today','','wide')}</div>`;
     const list = tasksOn(ui.day);
     return h + `<h2>${fmtDate(ui.day)}</h2><div class="card">${quickAdd(ui.day,'')}${
-      examsOn(ui.day).map(examLine).join('') + taskList(list, {edit:true, move:true}) || empty('Nothing planned.')}</div>`;
+      examsOn(ui.day).map(examLine).join('') + taskList(shown(list), {edit:true, move:true}) || none('Nothing planned.')}</div>`;
+  },
+
+  task() {
+    const t = find('tasks', route.id);
+    if (!t) return empty('This task no longer exists.');
+    const exam = project(t.projectId)?.kind === 'exam', status = statusOf(t);
+    const facts = [['Project', project(t.projectId)?.name || 'No project'], ['Date', t.date ? fmtDate(t.date) : 'No date (Someday)'], ['Time', t.slot || 'Not set'],
+      ['Priority', {'':'None', low:'Low', med:'Medium', high:'High'}[t.priority]], ['Status', STATUS[status]],
+      ['Repeat', {'':'Does not repeat', daily:'Every day', weekly:'Every week', monthly:'Every month'}[t.repeat]],
+      ...(exam ? [['Type', {study:'Study', revision:'Revision', rest:'Rest / other', task:'Normal task'}[t.type]], ['Subject', subName(t.subjectId) || 'None'], ['Units', unitLabels(t) || 'None']] : [])];
+    const big = (act, ic, label, extra='') => `<button type="button" data-act="${act}" ${idAttr(t.id)} ${extra}>${icon(ic)}${label}</button>`;
+    return `<h2>Task details</h2><div class="card"><div class="title" style="font-size:1.25rem">${esc(taskTitle(t))} ${status === 'wip' ? '<span class="tag wip">WIP</span>' : ''}</div>
+      <dl class="facts">${facts.map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
+      <h2>Notes</h2><div class="card pre">${t.note ? esc(t.note) : empty('No notes.')}</div>
+      <h2>Subtasks</h2><div class="card">${t.subtasks.map(x => `<div class="subrow"><label class="sub ${x.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.text)}</span></label>${del('subtask', t.id, x.id)}</div>`).join('') || empty('No subtasks.')}</div>
+      <div class="taskbar">${big('wip','play','WIP',`data-v="wip" aria-pressed="${status==='wip'}"`)}${big('done','check','Done',`data-v="done" aria-pressed="${status==='done'}"`)}
+        ${big('editTask','edit','Edit')}${big('delete','delete','Delete','class="danger"')}</div>`;
   },
 
   projects() {
@@ -679,12 +729,13 @@ const views = {
     let h = `<h2>${p.archived ? 'Archived project' : 'Project'}</h2>${projectCard(p, true)}<div class="actions">
       ${btn('editProject','edit','Edit',idAttr(p.id))}${btn('archive','archive',p.archived?'Unarchive':'Archive',idAttr(p.id))}</div>`;
     if (p.target) h += `<div class="muted">Target date: ${fmtDate(p.target)}</div>`;
-    if (p.kind === 'exam') return h + seg('examTab', ui.examTab, [['timetable','Timetable'],['countdown','Exams & routine'],['subjects','Subjects']]) + examViews[ui.examTab](p);
+    if (p.kind === 'exam') return h + seg('examTab', ui.examTab, [['timetable','Timetable'],['countdown','Exams & routine'],['subjects','Subjects']]) + (ui.examTab === 'timetable' ? filterBar() : '') + examViews[ui.examTab](p);
+    h += filterBar();
     const mine = data.tasks.filter(t => t.projectId === p.id);
     const open = mine.filter(t => !t.done).sort((a,b) => (a.date||'9999').localeCompare(b.date||'9999'));
     const done = mine.filter(t => t.done);
-    h += `<h2>Open tasks (${open.length})</h2><div class="card">${quickAdd('',p.id)}${taskList(open, {edit:true, showDate:true, hideProject:true}) || empty('No open tasks.')}</div>`;
-    if (done.length) h += `<h2>Done (${done.length})</h2><div class="card">${taskList(done, {edit:true, showDate:true, hideProject:true})}</div>`;
+    h += `<h2>Open tasks (${open.length})</h2><div class="card">${quickAdd('',p.id)}${taskList(shown(open), {edit:true, showDate:true, hideProject:true}) || none('No open tasks.')}</div>`;
+    if (shown(done).length) h += `<h2>Done (${done.length})</h2><div class="card">${taskList(shown(done), {edit:true, showDate:true, hideProject:true})}</div>`;
     return h;
   },
 
@@ -692,7 +743,7 @@ const views = {
     const live = data.projects.filter(p => !p.archived);
     const list = liveTasks().filter(t => t.type !== 'rest');
     const all = ratio(list.filter(t => t.done).length, list.length);
-    let h = `<h2>All tasks</h2><div class="card"><div class="big">${all.pct}%</div><div class="muted">${all.done} of ${all.total} tasks done</div>${bar(all)}</div>
+    let h = `<h2>All tasks</h2><div class="card"><div class="big">${all.pct}%</div><div class="muted">${all.done} of ${all.total} tasks done · ${list.filter(t => t.wip).length} in progress</div>${bar(all)}</div>
       <h2>By project</h2>${live.map(p => projectCard(p)).join('') || empty('No active projects.')}`;
     if (examsActive()) {
       const p = progress(data.subjects);
@@ -771,12 +822,13 @@ function memoList() {
 /* ================= navigation and drawing ================= */
 let route = {tab:'today', view:'', id:''};
 function go(next) {
+  history.replaceState({...route, scroll:scrollY}, '');
   route = {view:'', id:'', ...next};
   stopSelecting();
   history.pushState(route, '');
   render(); scrollTo(0,0);
 }
-addEventListener('popstate', ev => { if (!canSave) return; $('#dlg').close(); $('#ask').close(); stopSelecting(); route = ev.state || {tab:'today', view:'', id:''}; render(); });
+addEventListener('popstate', ev => { if (!canSave) return; $('#dlg').close(); $('#ask').close(); stopSelecting(); route = ev.state || {tab:'today', view:'', id:''}; render(); scrollTo(0, route.scroll || 0); });
 
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyChrome() {
@@ -794,6 +846,7 @@ function render() {
   $('#backbtn').innerHTML = icon('back');
   $('#main').innerHTML = views[route.view || route.tab]();
   $('#nav').innerHTML = TABS.map(([id,label]) => `<button data-tab="${id}" ${id===route.tab?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('');
+  document.body.classList.toggle('detail', route.view === 'task');
   drawSelection();
 }
 
@@ -1047,6 +1100,7 @@ function deleteTask(t, scope) {
     const anchor = t.anchor ?? parseDate(t.date).getDate();
     const next = {...t, id:uid(), date:stepDate(t.date, t.repeat, anchor), anchor, done:false, subtasks:t.subtasks.map(x => ({...x, id:uid(), done:false}))};
     spawned = next.id;
+    delete next.wip;
     place(next);
     before.forEach(x => x.nextId = next.id);
   }
@@ -1136,7 +1190,8 @@ async function requestDelete(refs) {
   if (!scope) return;
   const ids = list.map(r => deleteOne(r, scope)).filter(Boolean);
   stopSelecting();
-  if (route.view === 'project' && !project(route.id)) go({tab:'projects'}); else render();
+  if (route.view === 'task' && !find('tasks', route.id)) history.back();
+  else if (route.view === 'project' && !project(route.id)) go({tab:'projects'}); else render();
   save();
   showUndo(ids);
 }
@@ -1268,6 +1323,10 @@ const actions = {
   pickDay: el => { ui.day = el.dataset.v; render(); },
   goToday: () => { ui.day = today(); ui.month = ui.day.slice(0,7); render(); },
 
+  openTask: el => go({tab:route.tab, view:'task', id:el.dataset.id}),
+  wip: el => { const t = byId('tasks', el); setStatus(t, t.wip ? 'todo' : 'wip'); commit(); },
+  done: el => { const t = byId('tasks', el); setStatus(t, t.done ? 'todo' : 'done'); commit(); },
+  delete: el => requestDelete(['task|' + el.dataset.id]),
   addTask: el => taskForm(null, el.dataset.date, el.dataset.project),
   editTask: el => taskForm(byId('tasks', el)),
   up: el => moveTask(el, -1),
@@ -1354,15 +1413,17 @@ document.addEventListener('click', ev => {
     return requestRestore([...picked].map(r => r.split('|')[1]));
   }
   const nav = ev.target.closest('[data-tab]');
-  if (nav) return go({tab:nav.dataset.tab});
+  if (nav) { ui.status = 'all'; return go({tab:nav.dataset.tab}); }
   const el = ev.target.closest('[data-act]');
   if (!el) return;
-  if (selecting && ['editTask','openProject'].includes(el.dataset.act)) {
+  if (selecting && ['openTask','editTask','openProject'].includes(el.dataset.act)) {
     const box = (el.closest('.task') ?? el).querySelector('[data-pick]');
     return box && pick(box.dataset.pick);
   }
   actions[el.dataset.act](el);
 });
+/* a task title can also be opened from a keyboard */
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('[data-act=openTask]')) ev.target.click(); });
 document.addEventListener('submit', ev => {
   const q = ev.target.closest('[data-quick]');
   if (!q) return;
@@ -1371,6 +1432,7 @@ document.addEventListener('submit', ev => {
   if (!title) return toast('Type a task name');
   const exam = project(q.dataset.project)?.kind === 'exam';
   place(newTask({title, date:q.dataset.date, projectId:q.dataset.project, type: exam ? 'revision' : 'task'}));
+  ui.status = 'all';
   commit(); toast('Added');
 });
 document.addEventListener('change', ev => {
