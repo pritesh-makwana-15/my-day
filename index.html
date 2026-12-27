@@ -48,6 +48,19 @@ main>.muted{margin-bottom:12px}
 button,input,select,textarea{font:inherit;color:inherit}
 button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--field);border-radius:10px;min-height:40px;min-width:40px;padding:6px 12px;cursor:pointer}
 .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+a.btn{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--field);color:var(--text);text-decoration:none}
+/* Settings: every button the same size as Google's sign-in button */
+.settings .wide{display:flex;width:100%;max-width:400px;height:40px;min-height:40px;margin:8px auto 0;border-radius:4px}
+.settings #gsibtn{display:flex;justify-content:center;margin:8px 0 0}
+.formfoot{position:sticky;bottom:-16px;background:var(--card);margin:12px 0 -16px;padding:8px 0 16px;z-index:1}
+.picks{display:flex;gap:8px;margin-top:12px}
+.pick{display:flex;flex:1;min-width:0;gap:2px}
+.pick button{padding:6px 8px}
+.tabpick[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+summary{cursor:pointer;margin-top:12px;min-height:40px;display:flex;align-items:center;font-weight:600}
+summary::before{content:'▸';margin-right:8px}
+details[open]>summary::before{content:'▾'}
+.tabitem{padding:4px 0 4px 16px}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
 button.danger{color:var(--bad)}
 button.ghost{border:0;background:none;padding:4px 6px;color:var(--muted)}
@@ -313,6 +326,8 @@ const PATHS = {
   delete: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   export: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   import: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
+  signout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 3.5v5h5"/>',
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
@@ -398,6 +413,7 @@ const clean = {
     if (t.wip === true && !out.done) out.wip = true;
     if (out.done && isDate(t.doneAt)) out.doneAt = t.doneAt;
     if (str(t.tabId)) out.tabId = t.tabId;
+    if (str(t.parentId)) out.parentId = t.parentId;
     if (str(t.nextId)) out.nextId = t.nextId;
     if (Number.isInteger(t.anchor)) out.anchor = t.anchor;
     return out;
@@ -409,6 +425,22 @@ const clean = {
   memos: n => ({id:str(n.id)||uid(), title:str(n.title), body:str(n.body), items:checklist(n.items), pinned:n.pinned === true, updated:str(n.updated)})
 };
 const LISTS = Object.keys(clean);
+
+/* Items of a project tab are ordinary tasks. Items saved by older versions are turned into
+   tasks here. The new id comes from the old one, so two devices never make two copies.
+   Exam subjects (no projectId) are not touched. */
+function convertItems(d) {
+  if (!d.subjects.some(s => s.projectId)) return;
+  const made = new Map();
+  for (const s of d.subjects.filter(s => s.projectId)) {
+    const id = 'ti_' + s.id;
+    made.set(s.id, id);
+    if (!d.tasks.some(t => t.id === id)) d.tasks.push(clean.tasks({id, type:'task', title:s.name, projectId:s.projectId, tabId:s.tabId,
+      done:s.done === true, subtasks:s.units.map(u => ({id:u.id, text:u.name, done:u.done === true}))}));
+  }
+  for (const t of d.tasks) if (made.has(t.subjectId)) { t.parentId = made.get(t.subjectId); t.subjectId = ''; t.unitIds = []; }
+  d.subjects = d.subjects.filter(s => !s.projectId);
+}
 const examProject = () => ({id:'p_exams', kind:'exam', name:'Exams', icon:'exams', color:COLORS[0], target:'', archived:false});
 
 /* Turns a saved copy or backup (old or new) into the current shape. Throws if it is not one. */
@@ -427,7 +459,7 @@ function normalize(raw) {
     pos: Object.fromEntries(Object.entries(x.pos ?? {}).filter(([,v]) => Number.isInteger(v))),
     subs: objs(x.subs).map(c => ({ownerId:str(c.ownerId), index:c.index|0, item:checklist([c.item ?? {}])[0]})),
     checks: objs(x.checks).map(c => ({ownerId:str(c.ownerId), index:c.index|0, item:checklist([c.item ?? {}])[0]})),
-    tabs: objs(x.tabs).map(c => ({projectId:str(c.projectId), index:c.index|0, tab:{id:str(c.tab?.id)||uid(), name:str(c.tab?.name,'Tab')}})),
+    tabs: objs(x.tabs).map(c => ({projectId:str(c.projectId), index:c.index|0, tab:{id:str(c.tab?.id)||uid(), name:str(c.tab?.name,'Tab')}, taskIds:(Array.isArray(c.taskIds) ? c.taskIds : []).filter(x => typeof x === 'string')})),
     days: objs(x.days).filter(d => isDate(d.date)).map(d => ({habitId:str(d.habitId), date:d.date})),
     patch: objs(x.patch).map(p => ({taskId:str(p.taskId), repeat:str(p.repeat), nextId:str(p.nextId)})),
     spawned: str(x.spawned)}));
@@ -438,6 +470,7 @@ function normalize(raw) {
     out.tasks.forEach((t,i) => { t.projectId = 'p_exams'; if (!raw.tasks[i]?.type) t.type = 'study'; if (!t.date) t.date = today(); });
     if (str(raw.notes).trim()) out.memos.push(clean.memos({id:'n_old', title:'My notes', body:raw.notes, pinned:true, updated:new Date().toISOString()}));
   }
+  convertItems(out);
   return out;
 }
 
@@ -538,7 +571,10 @@ async function start() {
     const text = await get('data');
     previous = await get('previous') ?? null;
     if (text !== undefined) {
-      data = normalize(JSON.parse(text)); rev = await get('rev') || 0;
+      const raw = JSON.parse(text);
+      /* a safety copy before older items become tasks */
+      if (raw.subjects?.some(s => s.projectId) && await get('before-tabs') === undefined) await put('before-tabs', text);
+      data = normalize(raw); rev = await get('rev') || 0;
     } else {
       if (movedMark()) return showError('Your saved data is missing from this browser.');
       await Sync.forget();
@@ -707,6 +743,22 @@ function dayChart(days, counts) {
     return `<div class="day1" title="${fmtDate(d)}: ${counts[i]}"><b>${counts[i] || ''}</b><i style="height:${counts[i] * 80 / max}px"></i><span>${label}</span></div>`;
   }).join('')}</div>`;
 }
+/* Each tab of a project, and "General" for tasks without one. Tap to see its items. */
+function tabReport(p) {
+  if (p.kind === 'exam' && !tabsOf(p).length) return '';
+  const all = countedTasks().filter(t => t.projectId === p.id), ids = new Set(tabsOf(p).map(x => x.id));
+  const rows = [...tabsOf(p), {id:'', name:'General'}].map(tab => {
+    const list = all.filter(t => tab.id ? t.tabId === tab.id : !ids.has(t.tabId)), q = ratio(list.filter(t => t.done).length, list.length);
+    if (!tab.id && !list.length && ids.size) return '';
+    const items = ui.reportTab === tab.id ? list.map(t => {
+      const n = t.subtasks.filter(s => s.done).length;
+      return `<div class="prow tabitem"><span class="grow">${esc(taskTitle(t))}</span><span class="muted">${t.subtasks.length ? n + '/' + t.subtasks.length + ' · ' : ''}${STATUS[statusOf(t)]}</span></div>`;
+    }).join('') || empty('No items.') : '';
+    return `<button type="button" class="pbar" data-act="reportTab" ${idAttr(tab.id)} aria-expanded="${ui.reportTab === tab.id}"><span class="prow"><span class="grow">${esc(tab.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, p.color)}</button>${items}`;
+  }).join('');
+  return `<h2>Tabs</h2><div class="card">${rows}</div>`;
+}
+
 function report(only) {
   const period = ui.period, now = today();
   const scope = l => only ? l.filter(t => t.projectId === only.id) : l;
@@ -724,8 +776,7 @@ function report(only) {
   /* the bars at the bottom: projects, or this project's items */
   let groups;
   if (only) {
-    const owned = only.kind === 'exam' ? [...examItems(), ...data.subjects.filter(s => s.projectId === only.id)] : itemsOf(only.id);
-    groups = owned.map(x => ({name:x.name, color:only.color, item:x, tasks:list.filter(t => t.subjectId === x.id)}));
+    groups = (only.kind === 'exam' ? examItems() : []).map(x => ({name:x.name, color:only.color, item:x, tasks:list.filter(t => t.subjectId === x.id)}));
     const ids = new Set(groups.map(g => g.item.id)), loose = list.filter(t => !ids.has(t.subjectId));
     if (loose.length && groups.length) groups.push({name:'No item', color:'var(--muted)', tasks:loose});
   } else {
@@ -753,12 +804,8 @@ function report(only) {
     top > 0 ? `Your best day was <b>${fmtDate(best)}</b> with ${plural(top,'task')} finished.` : ''];
 
   const card = (label, n) => `<div class="card stat"><div class="big">${n}</div><div class="muted">${label}</div></div>`;
-  const bottom = `<h2>${only ? 'Items' : 'Projects'}</h2><div class="card">${rows || empty(only ? 'No items in this project yet. Add them with Open project.' : 'No project tasks in this period.')}</div>`;
-  const tabRows = tabsOf(only).map(t => {
-    const list = tabItems(only.id, t.id), q = ratio(list.filter(s => s.done).length, list.length);
-    return `<div class="pbar"><span class="prow"><span class="grow">${esc(t.name)}</span><span class="muted">${q.done} / ${q.total} items · ${q.pct}%</span></span>${bar(q, only.color)}</div>`;
-  }).join('');
-  const tabsPart = tabRows ? `<h2>Tabs</h2><div class="card">${tabRows}</div>` : '';
+  const bottom = only && only.kind !== 'exam' ? '' : `<h2>${only ? 'Items' : 'Projects'}</h2><div class="card">${rows || empty(only ? 'No items in this project yet. Add them with Open project.' : 'No project tasks in this period.')}</div>`;
+  const tabsPart = only ? tabReport(only) : '';
   let h = `<div class="period">${seg('period', period, PERIODS)}</div>`;
   if (!scope(data.tasks).length) return h + `<div class="card">${empty(only ? 'No tasks in this project yet.' : 'No tasks yet. Add your first task with the + button, and your report appears here.')}</div>` + tabsPart + (rows ? bottom : '');
   h += `<div class="stats">${card('Total', list.length)}${card('Done', done)}${card('WIP', wip)}${card('Pending', todo)}</div>
@@ -854,7 +901,8 @@ const streakText = h => streak(h) + (h.freq === 'weekly' ? '-week' : '-day') + '
 /* ================= pieces of screens ================= */
 /* A card shows the name, the time or slot and the WIP badge. Everything else is in task details. */
 function taskHTML(t, o={}) {
-  const meta = [o.pending && t.date ? shortDay(lastDay(t)) : '', timeText(t)].filter(Boolean).join(' · ');
+  const up = t.parentId && find('tasks', t.parentId);
+  const meta = [o.pending && t.date ? shortDay(lastDay(t)) : '', timeText(t), up ? 'in ' + taskTitle(up) : ''].filter(Boolean).join(' · ');
   return `<div class="task tcard ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
     <div class="trow"><input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
       <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${t.wip ? '<span class="tag wip">WIP</span>' : ''}</div>${meta ? `<div class="muted cardtime">${esc(meta)}</div>` : ''}</div>
@@ -906,7 +954,7 @@ function subjectCards(list, exam) {
 /* The exam project keeps its timetable, countdown, routine, subjects and units. */
 const examViews = {
   timetable(p) {
-    const d = today(), mine = data.tasks.filter(t => t.projectId === p.id);
+    const d = today(), mine = data.tasks.filter(t => t.projectId === p.id && (!t.tabId || t.date));
     const days = t => { const out = [t.date]; while (t.date && out.length < 366 && out[out.length-1] < lastDay(t)) out.push(addDays(out[out.length-1], 1)); return out; };
     const dates = [...new Set([...mine.flatMap(days), ...data.exams.map(e => e.date)])].filter(Boolean).sort();
     let h = `<h2>Study plan</h2>${btn('addTask','add','Add task',`data-date="${d}" data-project="${p.id}"`,'primary wide')}${reorderButton()}`;
@@ -944,32 +992,17 @@ const examViews = {
   }
 };
 
-/* A custom tab (or the older "Items" list, tabId ''): items that can be ticked. */
+/* A project tab: its items are tasks, with the usual cards and filters. */
+const tabTasks = (pid, tabId) => data.tasks.filter(t => t.projectId === pid && t.tabId === tabId);
 function tabView(p, tabId) {
-  const list = tabItems(p.id, tabId);
-  const cards = list.map(s => `<div class="card item ${s.done ? 'done' : ''}"><div class="row">
-      <input type="checkbox" data-itemcheck="${esc(s.id)}" ${s.done ? 'checked' : ''} aria-label="Done: ${esc(s.name)}">
-      <b class="grow">${esc(s.name)}</b><button type="button" class="ghost" data-act="editItem" ${idAttr(s.id)} aria-label="Edit ${esc(s.name)}">${icon('edit')}</button>${del('subject', s.id)}</div>
-      ${s.units.map(u => `<div class="subrow"><label class="sub ${u.done ? 'done' : ''}"><input type="checkbox" data-unitcheck="${esc(s.id)}" data-item="${esc(u.id)}" ${u.done ? 'checked' : ''}><span>${esc(u.name)}</span></label>${del('unit', s.id, u.id)}</div>`).join('')}</div>`).join('');
-  return `<h2>${esc(tabsOf(p).find(x => x.id === tabId)?.name ?? 'Items')} (${list.filter(s => s.done).length}/${list.length})</h2>
-    ${cards || `<div class="card">${empty('No items yet.')}</div>`}${btn('addItem','add','Add item',`${idAttr(p.id)} data-tabid="${esc(tabId)}"`,'primary wide')}`;
-}
-function itemForm(item, pid, tabId) {
-  const old = (item?.units ?? []).map(u => ({id:u.id, text:u.name, done:u.done === true}));
-  const form = openForm(item ? 'Edit item' : 'Add item',
-    field('Item name','name',item?.name ?? '','text','autocomplete="off"') + itemEditor('Sub-items','subs',old),
-  f => {
-    const name = f.name.value.trim();
-    if (!name) return 'Enter a name';
-    const units = readItems(form, 'subs', old).items.map(x => ({id:x.id, name:x.text, done:x.done}));
-    const made = clean.subjects({...(item ?? {id:uid(), projectId:pid, tabId}), name, units});
-    if (item) { for (const k of Object.keys(item)) delete item[k]; Object.assign(item, made); }
-    else data.subjects.push(made);
-  });
+  const list = tabTasks(p.id, tabId), order = [...list].sort((a,b) => a.done - b.done || (a.date||'9999').localeCompare(b.date||'9999'));
+  return `${filterBar()}<h2>${esc(tabsOf(p).find(x => x.id === tabId)?.name ?? '')} (${list.filter(t => t.done).length}/${list.length})</h2>
+    <div class="card">${taskList(shown(order), {edit:true, pending:true, hideProject:true}) || none('No items yet.')}</div>
+    ${btn('addItem','add','Add item',`${idAttr(p.id)} data-tabid="${esc(tabId)}"`,'primary wide')}`;
 }
 
 /* ================= screens ================= */
-const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', projTab:'tasks', search:'', period:'7'};
+const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', projTab:'tasks', reportTab:null, search:'', period:'7'};
 const views = {
   today() {
     const d = today(), list = tasksOn(d), exams = examsOn(d);
@@ -1029,7 +1062,7 @@ const views = {
       ['Priority', {'':'None', low:'Low', med:'Medium', high:'High'}[t.priority]], ['Status', STATUS[status]],
       ['Repeat', {'':'Does not repeat', daily:'Every day', weekly:'Every week', monthly:'Every month'}[t.repeat]],
       ...(t.tabId ? [['Tab', tabsOf(project(t.projectId)).find(x => x.id === t.tabId)?.name ?? 'Removed']] : []),
-      ...((!exam || t.tabId) && t.subjectId ? [['Item', subName(t.subjectId) || 'None'], ['Sub-items', unitLabels(t) || 'None']] : []),
+      ...(t.parentId && find('tasks', t.parentId) ? [['Item', taskTitle(find('tasks', t.parentId))]] : []),
       ...(exam && !t.tabId ? [['Type', {study:'Study', revision:'Revision', rest:'Rest / other', task:'Normal task'}[t.type]], ['Subject', subName(t.subjectId) || 'None'], ['Units', unitLabels(t) || 'None']] : [])];
     const big = (act, ic, label, extra='') => `<button type="button" data-act="${act}" ${idAttr(t.id)} ${extra}>${icon(ic)}${label}</button>`;
     return `<h2>Task details</h2><div class="card"><div class="title" style="font-size:1.25rem">${esc(taskTitle(t))} ${status === 'wip' ? '<span class="tag wip">WIP</span>' : ''}</div>
@@ -1055,13 +1088,13 @@ const views = {
     if (p.target) h += `<div class="muted">Target date: ${fmtDate(p.target)}</div>`;
     const exam = p.kind === 'exam', custom = tabsOf(p).map(x => [x.id, esc(x.name)]);
     const tabs = exam ? [['timetable','Timetable'],['countdown','Exams & routine'],['subjects','Subjects'], ...custom]
-      : [['tasks','Tasks'], ...(tabItems(p.id, '').length ? [['items','Items']] : []), ...custom];
+      : [['tasks','Tasks'], ...custom];
     const key = exam ? 'examTab' : 'projTab';
     if (!tabs.some(([v]) => v === ui[key])) ui[key] = tabs[0][0];
     const open = ui[key];
     if (tabs.length > 1) h += seg(key, open, tabs).replace('class="seg"', 'class="seg scroll"');
     if (exam && examViews[open]) return h + (open === 'timetable' ? filterBar() : '') + examViews[open](p);
-    if (open !== 'tasks') return h + tabView(p, open === 'items' ? '' : open);
+    if (open !== 'tasks') return h + tabView(p, open);
     h += btn('newTask','add','Add task',idAttr(p.id),'primary wide') + filterBar();
     const mine = data.tasks.filter(t => t.projectId === p.id);
     const todo = mine.filter(t => !t.done).sort((a,b) => (a.date||'9999').localeCompare(b.date||'9999'));
@@ -1111,7 +1144,7 @@ const views = {
   settings() {
     const status = persisted === null ? 'Checking…' : persisted ? 'Granted. The browser will not clear your data on its own to free space.'
       : 'Not granted yet. Installing the app and using it often helps. Back up regularly.';
-    return `<h2>Profile</h2><div class="card">
+    return `<div class="settings"><h2>Profile</h2><div class="card">
       <label for="f_name">My name</label><input type="text" id="f_name" data-field="name" value="${esc(data.name)}" placeholder="Your name">
       <label for="f_title">App name</label><input type="text" id="f_title" data-field="title" value="${esc(appName())}">
       <label for="f_theme">Theme</label><select id="f_theme" data-field="theme">${[['auto','Follow phone'],['light','Light'],['dark','Dark']]
@@ -1122,12 +1155,12 @@ const views = {
         <div class="muted">Data is saved on this phone after every change.</div></div>
       <h2>Import tasks</h2><div class="card"><div class="muted">Adds tasks from a JSON file. Nothing you have is replaced.</div>
         ${btn('importTasks','import','Import tasks','','primary wide')}
-        <a href="sample-import.json" download>Download a sample file</a></div>
+        <a class="btn wide" href="sample-import.json" download>${icon('export')}Download a sample file</a></div>
       <h2>Backup</h2><div class="card"><div>Last backup: <b>${data.lastBackup ? fmtWhen(data.lastBackup) : 'never'}</b></div>
       ${btn('backup','export','Backup to phone','','primary wide')}
       ${btn('restore','import','Restore from a backup','','wide')}
       ${previous ? btn('undoReplace','reset','Undo last restore or reset','','wide') : ''}
-      ${btn('wipe','delete','Delete all data','','wide danger')}</div>`;
+      ${btn('wipe','delete','Delete all data','','wide danger')}</div></div>`;
   },
 
   trash() {
@@ -1204,7 +1237,7 @@ function applyChrome() {
 /* Effects only decorate what was already drawn and saved; nothing waits for them. */
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let lastScreen = '', popTarget = '';
-const screenKey = () => [route.tab, route.view, route.id, ui.examTab, ui.projTab, ui.calMode, ui.status, ui.month, ui.day].join('|');
+const screenKey = () => [route.tab, route.view, route.id, ui.examTab, ui.projTab, ui.reportTab, ui.calMode, ui.status, ui.month, ui.day].join('|');
 function snapshot() {
   return {rows: new Map([...$('#main').querySelectorAll('.tcard')].map(el => [el.dataset.tid, {el, box: el.getBoundingClientRect()}])),
     bars: [...$('#main').querySelectorAll('.bar i')].map(el => el.style.transform)};
@@ -1267,7 +1300,7 @@ function render() {
 function openForm(title, body, onSave, okLabel='Save', dlg=$('#dlg')) {
   dlg.innerHTML = `<form><h3>${esc(title)}</h3>${body}
     <p class="err" role="alert"></p>
-    <div class="row" style="margin-top:12px"><button type="button" class="grow" data-cancel>Cancel</button><button class="primary grow">${okLabel}</button></div></form>`;
+    <div class="row formfoot"><button type="button" class="grow" data-cancel>Cancel</button><button class="primary grow">${okLabel}</button></div></form>`;
   const form = dlg.querySelector('form');
   form.onsubmit = ev => {
     ev.preventDefault();
@@ -1308,86 +1341,122 @@ function trashRemoved(field, ownerId, removed) {
 }
 const newTask = over => clean.tasks({id:uid(), type:'task', ...over});
 
-/* Tab, item and sub-item pickers: only what the chosen project has, hidden when it has none. */
-const itemFields = () => `<div data-tabbox><label for="m_tab">Tab</label><select id="m_tab" name="tab"></select></div>
-  <div data-itembox><label for="m_subject">Item</label><select id="m_subject" name="subject"></select></div>
-  <div data-unitbox><label>Sub-items</label><div class="checks"></div></div>`;
-const options = list => list.map(([v,l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
-function wireItems(form, task, changed) {
-  const box = form.querySelector('[data-itembox]'), sel = form.elements.subject, sub = form.querySelector('[data-unitbox]');
-  const tabBox = form.querySelector('[data-tabbox]'), tab = form.elements.tab;
-  const units = () => {
-    const list = subject(sel.value)?.units ?? [];
-    sub.hidden = !list.length;
-    sub.querySelector('.checks').innerHTML = list.map(u => `<label><input type="checkbox" name="unit" value="${esc(u.id)}" ${task.unitIds.includes(u.id)?'checked':''}>${esc(u.name)}</label>`).join('');
-  };
-  const items = () => {
-    const p = project(form.elements.project.value), exam = p?.kind === 'exam';
-    const list = !p ? [] : tab.value ? tabItems(p.id, tab.value) : exam ? examItems() : tabItems(p.id, '');
-    const keep = sel.value || task.subjectId;
-    box.hidden = !list.length;
-    box.querySelector('label').textContent = exam && !tab.value ? 'Subject' : 'Item';
-    sub.querySelector('label').textContent = exam && !tab.value ? 'Units' : 'Sub-items';
-    sel.innerHTML = options([['','— none —'], ...list.map(x => [x.id, x.name])]);
-    sel.value = list.some(x => x.id === keep) ? keep : '';
-    units();
-    changed?.();
-  };
-  const tabs = () => {
-    const p = project(form.elements.project.value), custom = tabsOf(p), keep = tab.value || task.tabId || '';
-    tabBox.hidden = !custom.length;
-    const first = p?.kind === 'exam' ? 'Subjects' : p && tabItems(p.id, '').length ? 'Items' : '— none —';
-    tab.innerHTML = options([['', first], ...custom.map(x => [x.id, x.name])]);
-    tab.value = custom.some(x => x.id === keep) ? keep : '';
-    items();
-  };
-  sel.onchange = units;
-  tab.onchange = items;
-  tabs();
-  return tabs;
-}
-const readItem = form => {
-  const subjectId = form.elements.subject.value;
-  return {tabId: form.elements.tab.value, subjectId, unitIds: subjectId ? [...form.querySelectorAll('[name=unit]:checked')].map(c => c.value) : []};
-};
-
-function taskForm(task, date, projectId) {
-  const t = task ?? newTask({date: date ?? today(), projectId: projectId ?? ''});
-  const isExam = id => project(id)?.kind === 'exam';
-  if (!task && isExam(t.projectId) && examItems().length) Object.assign(t, {type:'study', slot:'Morning', subjectId:examItems()[0].id});
-  const form = openForm(task ? 'Edit / move task' : 'Add task', `
+/* One form for adding and editing tasks and tab items.
+   opts: tabId to preselect, study to start as a study task, create to offer a new project. */
+function taskForm(task, date, projectId, opts={}) {
+  const t = task ?? newTask({date: date ?? today(), projectId: projectId ?? '', tabId: opts.tabId});
+  const isExam = id => project(id)?.kind === 'exam', NEW = '+new';
+  if (!task && isExam(t.projectId) && !t.tabId) {
+    t.type = 'study';
+    if (opts.study && examItems().length) Object.assign(t, {slot:'Morning', subjectId:examItems()[0].id});
+  }
+  const list = data.projects.filter(p => !p.archived || p.id === t.projectId);
+  const more = !!(task && (t.priority || t.repeat || t.note || t.subtasks.length));
+  const picker = (kind, ic, label) => `<span class="pick"><button type="button" class="grow" data-open="${kind}" aria-expanded="false">${icon(ic)}<span data-label="${kind}">${label}</span></button>
+    <button type="button" data-clear="${kind}" aria-label="Clear ${label.toLowerCase()}">×</button></span>`;
+  const form = openForm(task ? (t.tabId ? 'Edit item' : 'Edit / move task') : (opts.tabId ? 'Add item' : 'Add task'), `
     ${field('Task name','title',t.title,'text','autocomplete="off"')}
-    ${whenFields(t)}
-    ${field('Slot (optional)','slot',t.slot,'text','list="slots" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
-    <datalist id="slots">${['Morning','Afternoon','Evening','6:00–9:30 AM','10 AM–1 PM','After 4 PM'].map(s=>`<option value="${s}">`).join('')}</datalist>
-    ${select('Project','project',t.projectId,[['','No project'], ...data.projects.map(p => [p.id, p.name + (p.archived ? ' (archived)' : '')])])}
+    ${select('Project','project',t.projectId,[['','No project'], ...list.map(p => [p.id, p.name + (p.archived ? ' (archived)' : '')]), ...(opts.create ? [[NEW,'+ Create new project']] : [])])}
+    <input type="hidden" name="tab" value="${esc(t.tabId ?? '')}"><div data-tabbox><label>Tab</label><div class="chips" data-tabs></div></div>
+    <div class="picks">${picker('date','calendar','Date')}${picker('time','clock','Time')}</div>
+    <div data-panel="date" hidden>${field('From date','date',t.date,'date') + field('To date (optional)','endDate',t.endDate ?? '','date')}
+      <button type="button" class="wide" data-clear="date">No date (Someday)</button></div>
+    <div data-panel="time" hidden>${field('From time','from',t.from ?? '','time') + field('To time','to',t.to ?? '','time')}
+      ${field('Slot (optional)','slot',t.slot,'text','list="slots" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
+      <datalist id="slots">${['Morning','Afternoon','Evening','6:00–9:30 AM','10 AM–1 PM','After 4 PM'].map(s=>`<option value="${s}">`).join('')}</datalist></div>
+    <div data-parentbox><label for="m_parent">Item (optional)</label><select id="m_parent" name="parent"></select></div>
     <div id="typebox">${select('Type','type',t.type,[['study','Study (counts toward progress)'],['revision','Revision'],['rest','Rest / other'],['task','Normal task']])}</div>
-    ${itemFields()}
+    <div data-itembox>${select('Subject','subject',t.subjectId,[['','— none —'], ...examItems().map(s => [s.id, s.name])])}</div>
+    <div data-unitbox><label>Units</label><div class="checks"></div></div>
+    <details ${more ? 'open' : ''}><summary>More options</summary>
     ${select('Priority','priority',t.priority,[['','None'],['low','Low'],['med','Medium'],['high','High']])}
     ${select('Repeat','repeat',t.repeat,[['','Does not repeat'],['daily','Every day'],['weekly','Every week'],['monthly','Every month']])}
     ${area('Notes','note',t.note)}
-    ${itemEditor('Subtasks','subtasks',t.subtasks)}`,
+    ${itemEditor('Subtasks','subtasks',t.subtasks)}</details>`,
   f => {
-    const exam = isExam(f.project.value);
+    if (f.project.value === NEW) return 'Choose a project';
+    const exam = isExam(f.project.value) && !f.tab.value;
     const when = readWhen(f);
     if (whenError(when)) return whenError(when);
-    const next = {...t, ...when, title:f.title.value.trim(), projectId:f.project.value,
+    const subjectId = exam ? f.subject.value : '';
+    let type = exam ? f.type.value : 'task';
+    if (!task && type === 'study' && !subjectId) type = 'task';
+    const next = {...t, ...when, title:f.title.value.trim(), projectId:f.project.value, tabId:f.tab.value, parentId:f.parent.value,
       priority:f.priority.value, repeat:f.repeat.value, note:f.note.value.trim(), subtasks:readItems(form, 'subtasks', t.subtasks).items,
-      type: exam && !f.tab.value ? f.type.value : 'task', ...readItem(form)};
-    if (exam && !f.tab.value && examItems().length && next.type === 'study' && !next.subjectId) return 'A study task needs a subject';
+      type, subjectId, unitIds: subjectId ? [...form.querySelectorAll('[name=unit]:checked')].map(c => c.value) : []};
+    if (next.type === 'study' && !next.subjectId) return 'A study task needs a subject';
     if (!next.title && !next.subjectId && !next.note && next.type !== 'rest') return 'Write a task name';
     if (next.repeat && !next.date) return 'A repeating task needs a date';
     if (next.repeat && next.type === 'study') return 'Study tasks cannot repeat. Change the type to Revision or Normal.';
     if (next.date !== t.date) delete next.anchor;
-    for (const k of ['endDate','from','to','tabId']) if (!next[k]) delete next[k];
+    for (const k of ['endDate','from','to','tabId','parentId']) if (!next[k]) delete next[k];
     const i = data.tasks.findIndex(x => x.id === next.id);
     if (i >= 0 && data.tasks[i].date === next.date && rankOf(data.tasks[i]) === rankOf(next)) data.tasks[i] = next;
     else { if (i >= 0) data.tasks.splice(i, 1); place(next); }
     trashRemoved('subs', next.id, readItems(form, 'subtasks', t.subtasks).removed);
+    if (!task) { ui.status = 'all'; toast('Added'); }
   });
-  const showType = () => form.querySelector('#typebox').hidden = !(isExam(form.elements.project.value) && !form.elements.tab.value && examItems().length);
-  const pickers = wireItems(form, t, showType);
-  form.elements.project.onchange = pickers;
+  const el = form.elements, q = s => form.querySelector(s);
+  const labels = () => {
+    const w = readWhen(el);
+    const date = w.date ? shortDay(w.date) + (w.endDate ? ' – ' + shortDay(w.endDate) : '') : 'No date';
+    const time = timeText(w);
+    q('[data-label=date]').textContent = date;
+    q('[data-label=time]').textContent = time || 'Time';
+    q('.picks [data-clear=date]').hidden = !w.date;
+    q('.picks [data-clear=time]').hidden = !time;
+  };
+  const units = () => {
+    const items = q('[data-itembox]').hidden ? [] : subject(el.subject.value)?.units ?? [];
+    q('[data-unitbox]').hidden = !items.length;
+    q('[data-unitbox] .checks').innerHTML = items.map(u => `<label><input type="checkbox" name="unit" value="${esc(u.id)}" ${t.unitIds.includes(u.id)?'checked':''}>${esc(u.name)}</label>`).join('');
+  };
+  /* what the chosen project and tab have */
+  const show = (parent = el.parent.value || t.parentId || '') => {
+    const p = project(el.project.value), custom = tabsOf(p), exam = p?.kind === 'exam';
+    if (!custom.some(x => x.id === el.tab.value)) el.tab.value = '';
+    q('[data-tabbox]').hidden = !custom.length;
+    q('[data-tabs]').innerHTML = [['', exam ? 'Subjects' : 'General'], ...custom.map(x => [x.id, x.name])]
+      .map(([v,l]) => `<button type="button" class="tabpick" data-tab-id="${esc(v)}" aria-pressed="${v === el.tab.value}">${esc(l)}</button>`).join('');
+    const items = p && el.tab.value ? tabTasks(p.id, el.tab.value).filter(x => x.id !== t.id && !x.parentId) : [];
+    q('[data-parentbox]').hidden = !items.length;
+    el.parent.innerHTML = [['','— none —'], ...items.map(x => [x.id, taskTitle(x)])].map(([v,l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+    el.parent.value = items.some(x => x.id === parent) ? parent : '';
+    const study = exam && !el.tab.value && examItems().length;
+    q('#typebox').hidden = q('[data-itembox]').hidden = !study;
+    units();
+  };
+  form.addEventListener('click', ev => {
+    const open = ev.target.closest('[data-open]'), clear = ev.target.closest('[data-clear]'), tab = ev.target.closest('[data-tab-id]');
+    if (open) {
+      const panel = q(`[data-panel=${open.dataset.open}]`);
+      panel.hidden = !panel.hidden;
+      open.setAttribute('aria-expanded', !panel.hidden);
+    } else if (clear) {
+      for (const k of clear.dataset.clear === 'date' ? ['date','endDate'] : ['from','to','slot']) el[k].value = '';
+      q(`[data-panel=${clear.dataset.clear}]`).hidden = true;
+      labels();
+    } else if (tab) { el.tab.value = tab.dataset.tabId; show(''); }
+  });
+  form.addEventListener('input', labels);
+  form.addEventListener('change', labels);
+  el.subject.onchange = units;
+  let chosen = el.project.value;
+  el.project.onchange = () => {
+    if (el.project.value === NEW) {
+      /* The task form stays open underneath, so nothing typed is lost. */
+      el.project.value = chosen;
+      return projectForm(null, made => {
+        el.project.add(new Option(made.name, made.id), el.project.options[el.project.options.length - 1]);
+        el.project.value = made.id;
+        el.project.onchange();
+      }, $('#dlg2'));
+    }
+    chosen = el.project.value;
+    el.tab.value = el.subject.value = '';          // another project: its own tabs and items
+    show('');
+  };
+  show(); labels();
 }
 
 /* after: called with a newly made project; dlg lets it sit on top of another form. */
@@ -1442,68 +1511,34 @@ function projectForm(p, after, dlg) {
     } else if (ev.target.closest('[data-tabdrop]')) {
       const id = row.dataset.tabid, old = tabsOf(p).find(t => t.id === id);
       if (old) {
-        const n = tabItems(p.id, id).length;
-        if (!await ask(`Delete tab "${old.name}"?`, `It has ${plural(n,'item')}. When you save, the tab and its items move to Trash. Tasks are kept.`, [['yes','Delete']])) return;
+        const n = tabTasks(p.id, id).length;
+        if (!await ask(`Delete tab "${old.name}"?`, `It has ${plural(n,'item')}. When you save, the tab moves to Trash. Its items are kept under Tasks.`, [['yes','Delete']])) return;
         removed.push(id);
       }
       row.remove();
     }
   };
 }
-/* Moves a tab and its items to Trash. Its tasks stay, with their names. */
+/* Moves a tab to Trash. Its items stay in the project, without a tab. */
 function removeTab(p, tabId) {
   const index = tabsOf(p).findIndex(t => t.id === tabId);
   if (index < 0) return null;
-  const tab = p.tabs[index], items = tabItems(p.id, tabId), ids = new Set(items.map(s => s.id));
-  for (const t of data.tasks) if (!t.title && ids.has(t.subjectId)) t.title = taskTitle(t);
-  const entry = toTrash('Tab', tab.name, {subjects:items}, {tabs:[{projectId:p.id, index, tab:{...tab}}]});
-  without('subjects', items);
+  const tab = p.tabs[index], items = tabTasks(p.id, tabId);
+  const entry = toTrash('Tab', tab.name, {}, {tabs:[{projectId:p.id, index, tab:{...tab}, taskIds:items.map(t => t.id)}]});
+  items.forEach(t => delete t.tabId);
   p.tabs.splice(index, 1);
   return entry;
 }
 
-/* The + button's short task form. */
+/* The + button: the same form, already set for where you are. */
 function newTaskForm(projectId = '') {
   const day = route.tab === 'calendar' && !route.view ? (ui.calMode === 'someday' ? '' : ui.day) : today();
-  const NEW = '+new';
-  const projects = data.projects.filter(p => !p.archived || p.id === projectId);
-  const form = openForm('New task', `
-    ${field('Task name','title','','text','autocomplete="off"')}
-    ${select('Project','project',projectId,[['','No project'], ...projects.map(p => [p.id, p.name]), [NEW,'+ Create new project']])}
-    ${itemFields()}
-    ${whenFields({date:day})}
-    ${field('Slot (optional)','slot','','text','list="slots2" autocomplete="off" placeholder="Morning, 6:30 PM …"')}
-    <datalist id="slots2">${['Morning','Afternoon','Evening'].map(x => `<option value="${x}">`).join('')}</datalist>
-    ${select('Priority','priority','',[['','None'],['low','Low'],['med','Medium'],['high','High']])}
-    ${area('Notes','note','')}`,
-  f => {
-    const title = f.title.value.trim();
-    if (!title) return 'Write a task name';
-    if (f.project.value === NEW) return 'Choose a project';
-    const when = readWhen(f);
-    if (whenError(when)) return whenError(when);
-    const item = readItem(form), exam = project(f.project.value)?.kind === 'exam' && !item.tabId;
-    place(newTask({title, projectId:f.project.value, ...item, type: exam && item.subjectId ? 'study' : 'task', ...when, priority:f.priority.value, note:f.note.value.trim()}));
-    ui.status = 'all';
-    toast('Task added');
-  });
-  const picker = form.elements.project;
-  let chosen = picker.value;
-  const items = wireItems(form, {unitIds:[]});
-  picker.onchange = () => {
-    if (picker.value !== NEW) { chosen = picker.value; items(); return; }
-    /* The task form stays open underneath, so nothing typed is lost. */
-    picker.value = chosen;
-    projectForm(null, made => {
-      picker.add(new Option(made.name, made.id), picker.options[picker.options.length - 1]);
-      picker.value = chosen = made.id;
-      items();
-    }, $('#dlg2'));
-  };
+  const p = project(projectId), open = p?.kind === 'exam' ? ui.examTab : ui.projTab;
+  taskForm(null, day, projectId, {create:true, tabId: route.view === 'project' && tabsOf(p).some(x => x.id === open) ? open : ''});
 }
 $('#fab').onclick = async () => {
   const project = route.view === 'project' ? route.id : '';
-  const choice = await ask('Add new', 'What would you like to add?', [['task','New Task'], ['project','New Project']]);
+  const choice = await ask('Add new', 'What would you like to add?', [['task','New Task','check'], ['project','New Project','projects']]);
   if (choice === 'task') newTaskForm(project);
   if (choice === 'project') projectForm(null, made => go({tab:'projects', view:'project', id:made.id}));
 };
@@ -1599,11 +1634,14 @@ function historyList(h) {
     ${all.length > 3 && !selecting ? btn('history', openHistory.has(h.id) ? 'up' : 'down', openHistory.has(h.id) ? 'Show less' : `Show all ${all.length}`, idAttr(h.id)) : ''}`;
 }
 
-/* A small question box. Resolves to the chosen value, or null for Cancel. */
+/* A small question box. Resolves to the chosen value, or null for Cancel.
+   Buttons with an icon are stacked full width, with Cancel last. */
 function ask(title, text, buttons) {
-  const box = $('#ask');
-  box.innerHTML = `<h3>${esc(title)}</h3><p class="pre">${esc(text)}</p>
-    <div class="row" style="flex-wrap:wrap"><button type="button" class="grow" data-answer="">Cancel</button>${buttons.map(([v,l]) => `<button type="button" class="grow primary" data-answer="${v}">${l}</button>`).join('')}</div>`;
+  const box = $('#ask'), stack = buttons.some(b => b[2]);
+  const cancel = `<button type="button" class="${stack ? 'wide' : 'grow'}" data-answer="">Cancel</button>`;
+  const others = buttons.map(([v,l,ic]) => `<button type="button" class="${stack ? 'wide' : 'grow'} primary" data-answer="${v}">${ic ? icon(ic) : ''}${l}</button>`).join('');
+  box.innerHTML = `<h3>${esc(title)}</h3><p class="pre">${esc(text)}</p>` +
+    (stack ? others + cancel : `<div class="row" style="flex-wrap:wrap">${cancel}${others}</div>`);
   return new Promise(done => {
     let answer = null;
     box.querySelectorAll('[data-answer]').forEach(b => b.onclick = () => { answer = b.dataset.answer || null; box.close(); });
@@ -1769,6 +1807,7 @@ function putBack(entry) {
   for (const c of entry.tabs ?? []) {
     const p = project(c.projectId);
     if (!tabsOf(p).some(x => x.id === c.tab.id)) (p.tabs ??= []).splice(c.index, 0, {...c.tab});
+    for (const id of c.taskIds ?? []) { const t = find('tasks', id); if (t && !t.tabId) t.tabId = c.tab.id; }
   }
   for (const u of entry.units) { const s = subject(u.subjectId); if (!s.units.some(x => x.id === u.unit.id)) s.units.splice(u.index, 0, u.unit); }
   for (const [rows, list, key] of [[entry.subs,'tasks','subtasks'], [entry.checks,'memos','items']])
@@ -1799,7 +1838,7 @@ function restoreEntries(ids) {
     moved = false;
     waiting = waiting.filter(entry => { const why = putBack(entry); if (why) { reason = why; return true; } moved = true; return false; });
   }
-  stopSelecting(); commit();
+  stopSelecting(); convertItems(data); commit();
   toast(waiting.length ? reason : total > 1 ? `Restored ${total} items` : 'Restored');
 }
 async function requestRestore(ids) {
@@ -1932,6 +1971,7 @@ function planImport(raw) {
     if (!projectId) fail(`item "${name}" needs a project.`);
     const exam = allProjects().find(p => p.id === projectId).kind === 'exam';
     const plain = exam && !tabId;
+    if (!plain) return {subjectId:'', unitIds:[], parentId:itemTask(projectId, tabId, name, subs)};
     const owned = x => plain ? !x.projectId : x.projectId === projectId && (x.tabId ?? '') === tabId;
     let item = [...data.subjects, ...plan.subjects].find(x => owned(x) && key(x.name) === key(name));
     if (!item) plan.subjects.push(item = clean.subjects({id:idFor('subjects', 'is', projectId + '|' + (tabId ? tabId + '|' : '') + key(name)), name, projectId: plain ? '' : projectId, tabId}));
@@ -1944,6 +1984,15 @@ function planImport(raw) {
       return u.id;
     });
     return {subjectId:item.id, unitIds};
+  };
+  /* Outside the Exams subjects, an item is a task in its tab. */
+  const itemTask = (projectId, tabId, name, subs) => {
+    let t = [...data.tasks, ...plan.tasks].find(x => x.projectId === projectId && (x.tabId ?? '') === tabId && !x.parentId && key(taskTitle(x)) === key(name));
+    if (!t) {
+      const id = idFor('tasks', 'it', projectId + '|' + tabId + '|' + key(name));
+      plan.tasks.push(t = newTask({id, title:name, projectId, tabId, subtasks:subs.map((s, n) => ({id:id + '_' + n, text:s, done:false}))}));
+    }
+    return t.id;
   };
   const itemsIn = (projectId, list, tabName) => objs(list).forEach(x => itemFor(projectId, text(x.name), names(x.subItems ?? x.units), why => { throw new Error('Items: ' + why); }, tabFor(projectId, tabName || text(x.tab))));
   for (const p of objs(raw.projects)) {
@@ -2066,7 +2115,7 @@ const actions = {
   wip: el => { const t = byId('tasks', el); setStatus(t, t.wip ? 'todo' : 'wip'); popTarget = `.tcard[data-tid="${CSS.escape(t.id)}"] .wipbtn, .tcard[data-tid="${CSS.escape(t.id)}"] .tag.wip`; commit(); },
   done: el => { const t = byId('tasks', el); setStatus(t, t.done ? 'todo' : 'done'); commit(); },
   delete: el => requestDelete(['task|' + el.dataset.id]),
-  addTask: el => taskForm(null, el.dataset.date, el.dataset.project),
+  addTask: el => taskForm(null, el.dataset.date, el.dataset.project, {study:true}),
   editTask: el => taskForm(byId('tasks', el)),
   up: el => moveTask(el, -1),
   down: el => moveTask(el, 1),
@@ -2104,8 +2153,8 @@ const actions = {
       data.subjects.push(clean.subjects({id:uid(), name, projectId: exam ? '' : p.id, units:names.map(n => ({name:n}))}));
     });
   },
-  addItem: el => itemForm(null, el.dataset.id, el.dataset.tabid),
-  editItem: el => itemForm(byId('subjects', el)),
+  addItem: el => taskForm(null, today(), el.dataset.id, {tabId:el.dataset.tabid}),
+  reportTab: el => { ui.reportTab = ui.reportTab === el.dataset.id ? null : el.dataset.id; render(); },
   renSubject: el => { const s = byId('subjects', el); nameForm(s.projectId ? 'Rename item' : 'Rename subject', s.name, v => s.name = v); },
   addUnit: el => { const s = subject(el.dataset.sub); nameForm((s.projectId ? 'Add sub-item to ' : 'Add unit to ') + s.name, s.projectId ? '' : 'Unit '+(s.units.length+1), v => s.units.push({id:uid(), name:v})); },
   renUnit: el => { const u = subject(el.dataset.sub).units.find(u => u.id === el.dataset.id); nameForm('Rename', u.name, v => u.name = v); },
@@ -2198,16 +2247,7 @@ document.addEventListener('change', ev => {
   else if (d.subcheck) data.tasks.find(t => t.id === d.subcheck).subtasks.find(s => s.id === d.item).done = el.checked;
   else if (d.memocheck) data.memos.find(m => m.id === d.memocheck).items.find(i => i.id === d.item).done = el.checked;
   else if (d.habit) toggleHabit(data.habits.find(h => h.id === d.habit), d.date);
-  else if (d.itemcheck) {
-    const s = subject(d.itemcheck);
-    if (el.checked) s.done = true; else delete s.done;
-    for (const u of s.units) if (el.checked) u.done = true; else delete u.done;
-  }
-  else if (d.unitcheck) {
-    const s = subject(d.unitcheck), u = s.units.find(u => u.id === d.item);
-    if (el.checked) u.done = true; else delete u.done;
-    if (s.units.every(u => u.done)) s.done = true; else delete s.done;
-  }
+
   else if (d.field === 'theme') data.theme = el.value;
   else return;
   if (el.type === 'checkbox') popTarget = [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');

@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.7.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.8.0).
 
 ## 1. Screens and features
 
@@ -109,6 +109,10 @@ A round Sync button sits under "+" on main screens: spins, then shows a tick onl
 
 All colours come from CSS variables at the top of index.html. Light mode is warm cream, dark mode deep blue-grey. Project colours are unchanged.
 
-## 14. Still to do
+## 14. One task form, tab items as tasks (v1.8.0)
+
+Tab items are ordinary tasks with a tabId. Older items are converted when the app opens (a copy is kept in IndexedDB as "before-tabs"). Exam subjects and units are unchanged. No Apps Script change.
+
+## 15. Still to do
 
 - Android APK: after 6 January.

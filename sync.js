@@ -61,6 +61,7 @@ window.Sync = (() => {
       const item = clean[it.collection]({...it.data, id: it.id});
       if (i >= 0) list[i] = item; else list.push(item);
     }
+    convertItems(data);                       // items from an older app become tasks
     for (const o of orders) {
       const name = o.id.slice(6);
       if (!LISTS.includes(name) || !Array.isArray(o.data.ids)) continue;
@@ -74,7 +75,8 @@ window.Sync = (() => {
     let changed = false;
     for (const [key, j] of now) {
       const old = state.items[key];
-      if (!old || old.d || old.j !== j) { state.items[key] = {j, u: time, p: 1}; changed = true; }
+      /* A converted item is sent as very old, so a copy already in the account wins. */
+      if (!old || old.d || old.j !== j) { state.items[key] = {j, u: !old && key.startsWith('tasks|ti_') ? 1 : time, p: 1}; changed = true; }
     }
     for (const [key, old] of Object.entries(state.items)) {
       if (!now.has(key) && !old.d) { state.items[key] = {j: '{}', u: time, p: 1, d: 1}; changed = true; }
@@ -120,7 +122,7 @@ window.Sync = (() => {
     if (!box || box.childElementCount) return;
     loadGoogle().then(() => {
       if (box.isConnected && !box.childElementCount)
-        google.accounts.id.renderButton(box, {theme: 'outline', size: 'large', text: 'signin_with', width: 260});
+        google.accounts.id.renderButton(box, {theme: 'outline', size: 'large', text: 'signin_with', width: Math.max(200, Math.min(400, box.clientWidth || 260))});
     }).catch(() => { box.textContent = 'Connect to the internet to sign in.'; });
   }
 
@@ -228,6 +230,7 @@ window.Sync = (() => {
     for (const x of [...data.tasks, ...data.exams]) if (items.has(x.subjectId)) x.subjectId = items.get(x.subjectId);
     for (const t of data.tasks) t.unitIds = t.unitIds.map(id => units.get(id) ?? id);
     match('tasks', taskMark, (x, t) => {                  // never lose a tick
+      for (const c of data.tasks) if (c.parentId === x.id) c.parentId = t.id;
       if (x.done && !t.done) patches.push(['tasks', t.id, y => { y.done = true; delete y.wip; if (x.doneAt) y.doneAt = x.doneAt; }]);
       else if (x.wip && !t.done && !t.wip) patches.push(['tasks', t.id, y => { y.wip = true; }]);
     });
@@ -474,8 +477,8 @@ window.Sync = (() => {
       ${state ? `<p class="muted">${esc(state.user.email)}</p>` : '<p class="muted">Optional. The app works without it.</p>'}
       ${need ? '<div id="gsibtn"></div>' : btn('syncNow', 'reset', error ? 'Retry' : 'Sync now', '', 'primary wide')}
       ${state?.session && !need ? '<p class="muted">Signed in until ' + new Date(state.exp).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) + '</p>' : ''}
-      ${state ? btn('signOut', 'export', 'Sign out', '', 'wide') : ''}
-      ${state?.session && !need ? btn('signOutAll', 'export', 'Sign out from all devices', '', 'wide danger') : ''}</div>`;
+      ${state ? btn('signOut', 'signout', 'Sign out', '', 'wide') : ''}
+      ${state?.session && !need ? btn('signOutAll', 'signout', 'Sign out from all devices', '', 'wide danger') : ''}</div>`;
   }
 
   /* Puts this account's data away (kept in this browser) and forgets the sign-in. */
