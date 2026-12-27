@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.9.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.10.0).
 
 ## 1. Screens and features
 
@@ -117,6 +117,10 @@ Tab items are ordinary tasks with a tabId. Older items are converted when the ap
 
 Task cards show a dot and project name in the project colour (grey dot if none). The calendar has one dot per project and a legend; tap a name to filter.
 
-## 16. Still to do
+## 16. Priority borders (v1.10.0)
+
+Priority is picked with four buttons. Each task card has a border in its priority colour (Low blue, Medium orange, High red).
+
+## 17. Still to do
 
 - Android APK: after 6 January.

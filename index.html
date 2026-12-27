@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/app-touch-180.png">
 <style>
 /* every colour comes from here; project colours are the user's own */
-:root{--bg:#F5F1E8;--card:#FFFCF5;--field:#EFE9DC;--line:#DED6C4;--text:#1F2233;--muted:#5A5E72;--accent:#4F46E5;--on:#FFFFFF;--soft:#ECEAFD;--track:#E5DECD;--ok:#166534;--warn:#92500B;--bad:#B42318;--onwip:#FFFFFF;--onbadge:#FFFFFF;--shadow:#0005;--scrim:#0008}
-:root[data-theme=dark]{--bg:#111218;--card:#1A1C27;--field:#232634;--line:#31354A;--text:#F1F2F8;--muted:#A6ABC2;--accent:#8B83FF;--on:#111218;--soft:#262449;--track:#2A2E42;--ok:#4ADE80;--warn:#FBBF24;--bad:#F87171;--onwip:#111218}
+:root{--bg:#F5F1E8;--card:#FFFCF5;--field:#EFE9DC;--line:#DED6C4;--text:#1F2233;--muted:#5A5E72;--accent:#4F46E5;--on:#FFFFFF;--soft:#ECEAFD;--track:#E5DECD;--ok:#166534;--warn:#92500B;--bad:#B42318;--onwip:#FFFFFF;--onbadge:#FFFFFF;--shadow:#0005;--scrim:#0008;--plow:#2563EB;--pmed:#B45309;--phigh:#B42318}
+:root[data-theme=dark]{--bg:#111218;--card:#1A1C27;--field:#232634;--line:#31354A;--text:#F1F2F8;--muted:#A6ABC2;--accent:#8B83FF;--on:#111218;--soft:#262449;--track:#2A2E42;--ok:#4ADE80;--warn:#FBBF24;--bad:#F87171;--onwip:#111218;--plow:#60A5FA;--pmed:#FB923C;--phigh:#F87171}
 ::placeholder{color:var(--muted);opacity:1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -53,14 +53,23 @@ a.btn{display:flex;align-items:center;justify-content:center;gap:6px;border:1px 
 .settings .wide{display:flex;width:100%;max-width:400px;height:40px;min-height:40px;margin:8px auto 0;border-radius:4px}
 .settings #gsibtn{display:flex;justify-content:center;margin:8px 0 0}
 .formfoot{position:sticky;bottom:-16px;background:var(--card);margin:12px 0 -16px;padding:8px 0 16px;z-index:1}
-.picks{display:flex;gap:8px;margin-top:12px}
-.pick{display:flex;flex:1;min-width:0;gap:2px}
-.pick button{padding:6px 8px}
+/* Date and Time: two equal boxes, each with its × inside */
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.picks.stack{grid-template-columns:minmax(0,1fr)}
+@media (max-width:360px){.picks{grid-template-columns:minmax(0,1fr)}}
+.pick{display:flex;align-items:center;min-width:0;height:48px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.pick button{border:0;background:none;height:100%;min-height:0}
+.pick [data-open]{flex:1;min-width:0;padding:0 8px;white-space:nowrap}
+.pick [data-label]{overflow:hidden;text-overflow:ellipsis}
+.pick [data-clear]{flex:none;min-width:40px;width:40px;padding:0;font-size:1.2rem;color:var(--muted)}
+.prios{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.prios button{min-width:0;padding:6px 2px;font-size:.85rem}
+.prios button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
 .tabpick[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
 summary{cursor:pointer;margin-top:12px;min-height:40px;display:flex;align-items:center;font-weight:600}
 summary::before{content:'▸';margin-right:8px}
 details[open]>summary::before{content:'▾'}
-.tabitem{padding:4px 0 4px 16px}
+
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
 button.danger{color:var(--bad)}
 button.ghost{border:0;background:none;padding:4px 6px;color:var(--muted)}
@@ -242,6 +251,14 @@ body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(250px + env(safe-ar
   body.has-fab #toast,body.has-fab #undobar{bottom:calc(72px + env(safe-area-inset-bottom))}
   body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(144px + env(safe-area-inset-bottom))}
 }
+
+/* every task is its own card; its border shows the priority */
+.task.tcard,.task.tcard:first-child{border:1.5px solid var(--line);border-radius:10px;padding:4px 6px 4px 8px;margin:6px 0}
+.task.tcard.prio-low,.tabitem.prio-low{border-color:var(--plow)}
+.task.tcard.prio-med,.tabitem.prio-med{border-color:var(--pmed)}
+.task.tcard.prio-high,.tabitem.prio-high{border-color:var(--phigh)}
+.task.tcard.wip{border-left:4px solid var(--warn);padding-left:8px}
+.tabitem{border:1.5px solid var(--line);border-radius:8px;margin:4px 0;padding:4px 8px}
 
 /* ---- light animations: short, transform and opacity only, never looping ---- */
 button{transition:transform .15s ease,background-color .2s,color .2s,border-color .2s}
@@ -762,7 +779,7 @@ function tabReport(p) {
     if (!tab.id && !list.length && ids.size) return '';
     const items = ui.reportTab === tab.id ? list.map(t => {
       const n = t.subtasks.filter(s => s.done).length;
-      return `<div class="prow tabitem"><span class="grow">${esc(taskTitle(t))}</span><span class="muted">${t.subtasks.length ? n + '/' + t.subtasks.length + ' · ' : ''}${STATUS[statusOf(t)]}</span></div>`;
+      return `<div class="prow tabitem ${t.priority ? 'prio-' + t.priority : ''}"><span class="grow">${esc(taskTitle(t))}</span><span class="muted">${t.subtasks.length ? n + '/' + t.subtasks.length + ' · ' : ''}${STATUS[statusOf(t)]}</span></div>`;
     }).join('') || empty('No items.') : '';
     return `<button type="button" class="pbar" data-act="reportTab" ${idAttr(tab.id)} aria-expanded="${ui.reportTab === tab.id}"><span class="prow"><span class="grow">${esc(tab.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, p.color)}</button>${items}`;
   }).join('');
@@ -917,7 +934,7 @@ function taskHTML(t, o={}) {
   const owner = o.hideProject ? null : project(t.projectId);
   const who = o.hideProject ? '' : `<i class="pdot" style="--pc:${owner?.color ?? 'var(--muted)'}"></i>${owner ? `<span class="pname" style="--pc:${owner.color}">${esc(owner.name)}</span>` : ''}`;
   const line = who || meta ? `<div class="muted cardtime tmeta">${who}${meta ? `<span class="mtext">${owner ? '· ' : ''}${esc(meta)}</span>` : ''}</div>` : '';
-  return `<div class="task tcard ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
+  return `<div ${t.priority ? `title="${{low:'Low', med:'Medium', high:'High'}[t.priority]} priority"` : ''} class="task tcard ${t.priority ? 'prio-' + t.priority : ''} ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
     <div class="trow"><input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
       <div class="link" data-act="openTask" role="button" tabindex="0" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${t.wip ? '<span class="tag wip">WIP</span>' : ''}</div>${line}</div>
       <div class="tbtns">${taskButtons(t, o)}</div></div></div>`;
@@ -1394,7 +1411,8 @@ function taskForm(task, date, projectId, opts={}) {
     <div data-itembox>${select('Subject','subject',t.subjectId,[['','— none —'], ...examItems().map(s => [s.id, s.name])])}</div>
     <div data-unitbox><label>Units</label><div class="checks"></div></div>
     <details ${more ? 'open' : ''}><summary>More options</summary>
-    ${select('Priority','priority',t.priority,[['','None'],['low','Low'],['med','Medium'],['high','High']])}
+    <label>Priority</label><input type="hidden" name="priority" value="${t.priority}">
+    <div class="prios">${[['','None'],['low','Low'],['med','Medium'],['high','High']].map(([v,l]) => `<button type="button" data-prio="${v}" aria-pressed="${v === t.priority}">${l}</button>`).join('')}</div>
     ${select('Repeat','repeat',t.repeat,[['','Does not repeat'],['daily','Every day'],['weekly','Every week'],['monthly','Every month']])}
     ${area('Notes','note',t.note)}
     ${itemEditor('Subtasks','subtasks',t.subtasks)}</details>`,
@@ -1424,12 +1442,18 @@ function taskForm(task, date, projectId, opts={}) {
   const el = form.elements, q = s => form.querySelector(s);
   const labels = () => {
     const w = readWhen(el);
-    const date = w.date ? shortDay(w.date) + (w.endDate ? ' – ' + shortDay(w.endDate) : '') : 'No date';
+    /* "27–29 Dec" inside one month */
+    const date = !w.date ? 'No date' : !w.endDate ? shortDay(w.date)
+      : (w.date.slice(0,7) === w.endDate.slice(0,7) ? +w.date.slice(8) : shortDay(w.date)) + '–' + shortDay(w.endDate);
     const time = timeText(w);
     q('[data-label=date]').textContent = date;
     q('[data-label=time]').textContent = time || 'Time';
     q('.picks [data-clear=date]').hidden = !w.date;
     q('.picks [data-clear=time]').hidden = !time;
+    /* a long value gets the whole row instead of being cut */
+    const picks = q('.picks');
+    picks.classList.remove('stack');
+    if ([...picks.querySelectorAll('[data-label]')].some(x => x.scrollWidth > x.clientWidth)) picks.classList.add('stack');
   };
   const units = () => {
     const items = q('[data-itembox]').hidden ? [] : subject(el.subject.value)?.units ?? [];
@@ -1452,6 +1476,11 @@ function taskForm(task, date, projectId, opts={}) {
     units();
   };
   form.addEventListener('click', ev => {
+    const prio = ev.target.closest('[data-prio]');
+    if (prio) {
+      el.priority.value = prio.dataset.prio;
+      for (const b of form.querySelectorAll('[data-prio]')) b.setAttribute('aria-pressed', b === prio);
+    }
     const open = ev.target.closest('[data-open]'), clear = ev.target.closest('[data-clear]'), tab = ev.target.closest('[data-tab-id]');
     if (open) {
       const panel = q(`[data-panel=${open.dataset.open}]`);
