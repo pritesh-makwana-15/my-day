@@ -116,8 +116,7 @@ window.Sync = (() => {
     return gsi;
   }
   /* Draws Google's own button wherever the screen has room for it. */
-  function drawButton() {
-    const box = document.querySelector('#gsibtn');
+  function drawButton(box = document.querySelector('#gsibtn')) {
     if (!box || box.childElementCount) return;
     loadGoogle().then(() => {
       if (box.isConnected && !box.childElementCount)
@@ -128,6 +127,7 @@ window.Sync = (() => {
   async function signIn(token) {
     let who;
     try { who = decode(token); } catch { return toast('Sign in did not work'); }
+    if (document.querySelector('#gsidlg')) document.querySelector('#dlg').close();
     await locked(async () => {
       await readState();
       if (state?.user && state.user.sub !== who.sub) {
@@ -385,6 +385,45 @@ window.Sync = (() => {
       if (again && !error) soon(busy() ? 3000 : 500);   // if someone is typing, show the new data right after
     }
   }
+  /* The round Sync button. A tick appears only when the Sheet has really saved everything. */
+  let tapped = false, tickUntil = 0;
+  function fab() {
+    const el = document.querySelector('#syncfab');
+    const spin = tapped || (running && signedIn() && navigator.onLine), ok = !spin && Date.now() < tickUntil;
+    el.classList.toggle('spin', spin);
+    el.classList.toggle('ok', ok);
+    if (el.dataset.ok !== String(ok)) { el.dataset.ok = ok; el.innerHTML = icon(ok ? 'check' : 'reset'); }
+  }
+  function askSignIn() {
+    const dlg = document.querySelector('#dlg');
+    dlg.innerHTML = '<h3>Sign in to sync</h3><p class="muted">Your changes are saved here and sync after you sign in.</p><div id="gsidlg"></div><button type="button" class="wide" data-cancel>Cancel</button>';
+    dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+    dlg.showModal();
+    drawButton(dlg.querySelector('#gsidlg'));
+  }
+  async function tap() {
+    if (tapped) return;
+    if (!navigator.onLine) return toast('You are offline. Changes are saved and will sync later.');
+    await readState();
+    if (!signedIn()) return askSignIn();
+    tapped = true; tickUntil = 0; error = '';
+    fab();
+    try {
+      while (running) await new Promise(r => setTimeout(r, 200));
+      const before = state.last || 0;
+      await new Promise(r => setTimeout(r, 2));
+      await run(true);
+      await readState();
+      if (!signedIn()) askSignIn();
+      else if (error) toast('Sync failed: ' + error);
+      else if (state.last > before && !waiting()) { tickUntil = Date.now() + 3000; setTimeout(fab, 3050); }
+      else toast('Not synced yet. Save what you are typing, then tap again.');
+    } finally {
+      tapped = false;
+      fab();
+    }
+  }
+
   function soon(ms = 500) {
     clearTimeout(timer);
     timer = setTimeout(() => run(false), ms);
@@ -408,6 +447,7 @@ window.Sync = (() => {
   function paint() {
     document.querySelectorAll('[data-syncline]').forEach(el => el.innerHTML = line());
     banner();
+    fab();
   }
   /* "Synced" shows for 3 seconds. Problems stay until they are solved. */
   function banner() {
@@ -528,13 +568,14 @@ window.Sync = (() => {
 
   async function start() {
     Object.assign(actions, {
+      syncTap: () => { tap(); },
       syncNow: () => { error = ''; run(true); paint(); },
       signOut: () => { signOut(false); },
       signOutAll: () => { signOut(true); },
       openSync: () => go({tab: 'more', view: 'settings'})
     });
     await readState();
-    new MutationObserver(drawButton).observe(document.querySelector('#main'), {childList: true});
+    new MutationObserver(() => drawButton()).observe(document.querySelector('#main'), {childList: true});
     render();
     window.addEventListener('online', () => run(false, true));
     window.addEventListener('offline', paint);

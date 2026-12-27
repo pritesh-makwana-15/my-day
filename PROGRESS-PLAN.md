@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.5.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.6.0).
 
 ## 1. Screens and features
 
@@ -101,6 +101,10 @@ Google sign-in once; the script then issues a random session for 7 days and keep
 
 Every project can have its own tabs after "Tasks" (Exams keeps its three first). Each tab has its own items and sub-items that can be ticked. Deleting a tab moves it and its items to Trash and keeps tasks. No Sheet or script change.
 
-## 12. Still to do
+## 12. Sync button and spacing (v1.6.0)
+
+A round Sync button sits under "+" on main screens: spins, then shows a tick only when the Sheet saved everything. Spacing is 12px between cards and 8px under titles.
+
+## 13. Still to do
 
 - Android APK: after 6 January.

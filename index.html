@@ -19,7 +19,8 @@
 /* swiping down must not reload the page */
 html,body{overscroll-behavior-y:contain}
 dialog,.preview{overscroll-behavior:contain}
-#updatebar{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 14px;font-weight:600}
+#updatebar{display:flex;align-items:center;justify-content:center;gap:12px;padding:4px 14px 0;font-weight:600;font-size:.85rem}
+#updatebar button{min-height:32px;padding:2px 12px}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
 .wrap{max-width:640px;margin:0 auto}
@@ -27,9 +28,16 @@ header .wrap{display:flex;align-items:center;gap:10px}
 #apptoday{flex:1 0 auto;font-size:.85rem;white-space:nowrap}
 .cardtime{font-size:.78rem;white-space:nowrap}
 h1{font-size:1.15rem;margin:0;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-main{padding:4px 14px 16px}
-h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 2px 8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;overflow-wrap:anywhere}
+/* one spacing system: 12px between cards and sections, 8px between a title and its content */
+main{padding:12px 14px 16px}
+h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 2px 8px}
+h2:empty{margin:0}
+main>:first-child,#memolist>:first-child{margin-top:0}
+main>.wide,main>button.wide{margin:0 0 12px}
+main>.row{margin-bottom:12px}
+main>.actions{margin:-4px 0 8px}
+main>.muted{margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 12px;overflow-wrap:anywhere}
 .row{display:flex;align-items:center;gap:8px}
 .grow{flex:1;min-width:0}
 .muted{color:var(--muted);font-size:.85rem}
@@ -45,7 +53,8 @@ button:disabled{opacity:.3;cursor:default}
 .wide{width:100%;margin-top:6px}
 input[type=text],input[type=search],input[type=date],input[type=number],input[type=time],select,textarea{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:42px}
 textarea{min-height:90px;resize:vertical}
-label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 8px}
+dialog p{margin:8px 0 12px}
 input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(--accent)}
 .task{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
 .task:first-child{border-top:0}
@@ -74,7 +83,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .day.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .badge{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:#fff;flex:none}
 .link{cursor:pointer}
-.seg{display:flex;gap:6px;margin-top:10px}
+.seg{display:flex;gap:6px;margin:0 0 12px}
 .seg button{flex:1;min-width:0;padding:6px 4px;font-size:.85rem}
 .seg.scroll{overflow-x:auto;scrollbar-width:thin}
 .seg.scroll button{flex:1 0 auto;padding:6px 12px;white-space:nowrap}
@@ -94,10 +103,9 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .swatches span{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);color:var(--text)}
 .swatches input:checked+span{outline:3px solid var(--text);outline-offset:-3px}
 .banner{border-color:var(--warn)}
-.period .seg{margin-top:0}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 12px}
 .stats .card{margin:0;padding:10px 4px;text-align:center}
-.report{margin-top:8px}
+.report{margin-top:0}
 .report p{margin:4px 0;overflow-wrap:anywhere}
 .donut{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center}
 .donut svg{width:130px;height:130px;flex:none}
@@ -120,8 +128,8 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 #syncbar{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .25s ease,opacity .25s ease,visibility .25s}
 #syncbar>div{overflow:hidden;min-height:0}
 #syncbar.show{grid-template-rows:1fr;opacity:1;visibility:visible}
-#syncbarin{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:6px 14px 0;font-size:.85rem;text-align:center}
-#syncbarin button{min-height:36px}
+#syncbarin{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:4px 14px 0;font-size:.85rem;text-align:center}
+#syncbarin button{min-height:32px;padding:2px 10px}
 .sync.ok{color:var(--ok)}.sync.warn{color:var(--warn)}.sync.bad{color:var(--bad)}
 #gsibtn{min-height:44px;margin:8px 0;color-scheme:light}
 .tag.wip{background:var(--warn);color:var(--card)}
@@ -188,15 +196,22 @@ dialog h3{margin:0}
 #toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:.9rem;width:max-content;max-width:90vw;z-index:9}
 #toast:empty{display:none}
 body.selecting #toast{bottom:calc(190px + env(safe-area-inset-bottom))}
-#fab{position:fixed;z-index:6;right:14px;bottom:calc(77px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;border-radius:50%;padding:0;background:var(--accent);border-color:var(--accent);color:var(--on);box-shadow:0 3px 10px #0005}
+/* two floating buttons: "+" on top, Sync 8px below it, both above the menu */
+#fab,#syncfab{position:fixed;z-index:6;border-radius:50%;padding:0;box-shadow:0 3px 10px #0005}
+#fab{right:14px;bottom:calc(121px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;background:var(--accent);border-color:var(--accent);color:var(--on)}
+#syncfab{right:16px;bottom:calc(69px + env(safe-area-inset-bottom));width:44px;height:44px;min-width:44px;background:var(--card);color:var(--accent)}
 #fab .ic{width:26px;height:26px}
-#fab[hidden],body:has(dialog[open]) #fab{display:none}
-body.has-fab{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
-body.has-fab #toast,body.has-fab #undobar{bottom:calc(136px + env(safe-area-inset-bottom))}
-body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(204px + env(safe-area-inset-bottom))}
+#syncfab.spin .ic{animation:turn 1s linear infinite}
+#syncfab.ok{color:var(--ok);border-color:var(--ok)}
+@keyframes turn{to{transform:rotate(-360deg)}}
+#fab[hidden],#syncfab[hidden],body:has(dialog[open]) #fab,body:has(dialog[open]) #syncfab{display:none}
+body.has-fab{padding-bottom:calc(180px + env(safe-area-inset-bottom))}
+body.has-fab #toast,body.has-fab #undobar{bottom:calc(180px + env(safe-area-inset-bottom))}
+body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(250px + env(safe-area-inset-bottom))}
 /* wide screens have room beside the column, so no strip is needed */
 @media (min-width:800px){
-  #fab{right:calc(50% - 388px);bottom:calc(80px + env(safe-area-inset-bottom));width:56px;height:56px;min-width:56px}
+  #fab{right:calc(50% - 388px);bottom:calc(124px + env(safe-area-inset-bottom));width:56px;height:56px;min-width:56px}
+  #syncfab{right:calc(50% - 382px);bottom:calc(72px + env(safe-area-inset-bottom))}
   body.has-fab{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
   body.has-fab #toast,body.has-fab #undobar{bottom:calc(72px + env(safe-area-inset-bottom))}
   body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(144px + env(safe-area-inset-bottom))}
@@ -240,6 +255,7 @@ dialog[open]::backdrop{animation:fade .18s ease}
 <dialog id="ask"></dialog>
 <dialog id="dlg2"></dialog>
 <button id="fab" aria-label="Add a new task or project" hidden></button>
+<button id="syncfab" data-act="syncTap" aria-label="Sync now" hidden></button>
 <div id="selbar" hidden></div>
 <div id="undobar" role="status" hidden></div>
 <div id="toast" role="status"></div>
@@ -548,7 +564,7 @@ async function start() {
 /* Shown instead of the app when loading fails. Nothing is written unless a button is pressed. */
 function showError(message) {
   canSave = false;
-  $('#fab').hidden = true;
+  $('#fab').hidden = $('#syncfab').hidden = true;
   $('#nav').innerHTML = '';
   $('#themebtn').hidden = true;
   const old = oldCopy();
@@ -1236,6 +1252,8 @@ function render() {
   const fab = (!route.view || route.view === 'project') && !selecting;
   $('#fab').hidden = !fab;
   $('#fab').innerHTML = icon('add');
+  $('#syncfab').hidden = !fab;
+  if (!$('#syncfab').firstChild) $('#syncfab').innerHTML = icon('reset');
   document.body.classList.toggle('has-fab', fab);
   decorate(before, same);
   Sync.paint();
@@ -1246,7 +1264,7 @@ function render() {
 function openForm(title, body, onSave, okLabel='Save', dlg=$('#dlg')) {
   dlg.innerHTML = `<form><h3>${esc(title)}</h3>${body}
     <p class="err" role="alert"></p>
-    <div class="row" style="margin-top:16px"><button type="button" class="grow" data-cancel>Cancel</button><button class="primary grow">${okLabel}</button></div></form>`;
+    <div class="row" style="margin-top:12px"><button type="button" class="grow" data-cancel>Cancel</button><button class="primary grow">${okLabel}</button></div></form>`;
   const form = dlg.querySelector('form');
   form.onsubmit = ev => {
     ev.preventDefault();
@@ -2030,6 +2048,7 @@ $('#importfile').onchange = ev => {
 /* ================= actions ================= */
 const byId = (list, el) => data[list].find(x => x.id === el.dataset.id);
 const actions = {
+  syncTap: () => toast('Still loading. Try again in a moment.'),     // replaced when sync.js loads
   open: el => go({tab:'more', view:el.dataset.v}),
   openProject: el => { ui.examTab = 'timetable'; ui.projTab = 'tasks'; go({tab: route.tab === 'today' ? 'projects' : route.tab, view:'project', id:el.dataset.id}); },
   showProject: el => { ui.examTab = 'timetable'; ui.projTab = 'tasks'; go({tab:'projects', view:'project', id:el.dataset.id}); },
