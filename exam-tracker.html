@@ -53,7 +53,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .tag.high{color:var(--bad)}.tag.med{color:var(--warn)}.tag.low{color:var(--muted)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;font-size:.85rem}
-.actions button.ghost,.row button.ghost{min-width:34px;padding:4px;gap:4px;font-size:.85rem}
+.actions button.ghost,.row button.ghost{min-width:40px;padding:4px;gap:4px;font-size:.85rem}
 .actions .ic,.row button.ghost .ic{width:18px;height:18px}
 .bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:var(--accent)}
@@ -84,6 +84,22 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .swatches span{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);color:var(--text)}
 .swatches input:checked+span{outline:3px solid var(--text);outline-offset:-3px}
 .banner{border-color:var(--warn)}
+button.del{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;flex:none;border:0;background:none;color:var(--bad);align-self:flex-start}
+.row>button.del{align-self:center}
+.del .ic{width:22px;height:22px}
+button.del.pick{color:var(--muted)}
+button.del.pick[aria-pressed=true]{color:var(--accent)}
+.subrow{display:flex;align-items:center;gap:4px}
+.subrow .sub{flex:1;min-width:0;margin:0;min-height:44px}
+.chip.has-del{display:inline-flex;align-items:center;padding:0 0 0 8px;min-height:44px}
+.chip.has-del button.del{align-self:center}
+.edit-item{margin-bottom:6px}
+body.selecting input[type=checkbox][data-check],body.selecting input[type=checkbox][data-subcheck],body.selecting input[type=checkbox][data-memocheck],body.selecting input[type=checkbox][data-habit]{opacity:.3;pointer-events:none}
+body.selecting{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+#selbar,#undobar{position:fixed;left:8px;right:8px;margin:0 auto;max-width:624px;bottom:calc(68px + env(safe-area-inset-bottom));background:var(--card);border:2px solid var(--accent);border-radius:14px;padding:8px;z-index:8}
+#selbar .row button{flex:1;min-width:0;padding:6px 2px}
+#undobar{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px}
+#selbar[hidden],#undobar[hidden]{display:none}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav .wrap{display:flex}
 nav button{flex-direction:column;gap:2px;flex:1;min-width:0;border:0;background:none;border-radius:0;min-height:60px;padding:4px 0;font-size:.72rem;color:var(--muted)}
@@ -98,13 +114,17 @@ dialog h3{margin:0}
 .checks label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0;color:var(--text)}
 #toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:.9rem;width:max-content;max-width:90vw;z-index:9}
 #toast:empty{display:none}
+body.selecting #toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
-<header><div class="wrap"><button id="backbtn" aria-label="Back" hidden></button><h1 id="apptitle">My Planner</h1><button id="themebtn" aria-label="Toggle dark mode"></button></div></header>
+<header><div class="wrap"><button id="backbtn" aria-label="Back" hidden></button><h1 id="apptitle">My Planner</h1><button id="selectbtn" hidden>Select</button><button id="themebtn" aria-label="Toggle dark mode"></button></div></header>
 <main class="wrap" id="main"><p class="muted">Loading your data…</p></main>
 <nav><div class="wrap" id="nav"></div></nav>
 <dialog id="dlg"></dialog>
+<dialog id="ask"></dialog>
+<div id="selbar" hidden></div>
+<div id="undobar" role="status" hidden></div>
 <div id="toast" role="status"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 
@@ -138,6 +158,8 @@ const PATHS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  box: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
+  picked: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
   archive: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
   pin: '<path d="M9 3h6l-1 7 3 3H7l3-3zM12 13v8"/>',
   habits: '<path d="M17 3l4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3"/>',
@@ -219,7 +241,13 @@ function normalize(raw) {
   out.trash = objs(raw.trash).filter(x => x.add && typeof x.add === 'object').map(x => ({id:str(x.id)||uid(), kind:str(x.kind), label:str(x.label), at:str(x.at),
     add: Object.fromEntries(LISTS.filter(k => x.add[k]).map(k => [k, objs(x.add[k]).map(clean[k])])),
     units: objs(x.units).map(u => ({subjectId:str(u.subjectId), index:u.index|0, unit:{id:str(u.unit?.id)||uid(), name:str(u.unit?.name,'Unit')}})),
-    relink: objs(x.relink).map(r => ({taskId:str(r.taskId), unitId:str(r.unitId)}))}));
+    relink: objs(x.relink).map(r => ({taskId:str(r.taskId), unitId:str(r.unitId)})),
+    pos: Object.fromEntries(Object.entries(x.pos ?? {}).filter(([,v]) => Number.isInteger(v))),
+    subs: objs(x.subs).map(c => ({ownerId:str(c.ownerId), index:c.index|0, item:checklist([c.item ?? {}])[0]})),
+    checks: objs(x.checks).map(c => ({ownerId:str(c.ownerId), index:c.index|0, item:checklist([c.item ?? {}])[0]})),
+    days: objs(x.days).filter(d => isDate(d.date)).map(d => ({habitId:str(d.habitId), date:d.date})),
+    patch: objs(x.patch).map(p => ({taskId:str(p.taskId), repeat:str(p.repeat), nextId:str(p.nextId)})),
+    spawned: str(x.spawned)}));
   if (old) {
     /* Version 1 was the exam tracker: everything goes into the "Exams" project. */
     if (out.title === 'Exam Tracker') out.title = 'My Planner';
@@ -315,6 +343,7 @@ async function reloadData() {
   const text = await get('data');
   if (text === undefined) return;
   data = normalize(JSON.parse(text)); rev = await get('rev') || 0;
+  $('#dlg').close(); $('#ask').close(); stopSelecting(); hideUndo();
   render();
 }
 if (channel) channel.onmessage = () => { if (canSave && !saving) reloadData().catch(() => {}); };
@@ -512,13 +541,13 @@ function taskHTML(t, o={}) {
     <input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
     <div class="grow"><div class="link" data-act="editTask" ${idAttr(t.id)}><div class="title">${esc(taskTitle(t))}${tag}</div><div class="muted">${meta.join(' · ')}</div>
     ${note ? `<div class="muted pre">${esc(note)}</div>` : ''}</div>
-    ${t.subtasks.map(s => `<label class="sub ${s.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(s.id)}" ${s.done?'checked':''}><span>${esc(s.text)}</span></label>`).join('')}
+    ${t.subtasks.map(s => `<div class="subrow"><label class="sub ${s.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(s.id)}" ${s.done?'checked':''}><span>${esc(s.text)}</span></label>${del('subtask', t.id, s.id)}</div>`).join('')}
     ${o.edit ? `<div class="actions">${o.move ? btn('up','up','',`${idAttr(t.id)} aria-label="Move up" ${o.first?'disabled':''}`) + btn('down','down','',`${idAttr(t.id)} aria-label="Move down" ${o.last?'disabled':''}`) : ''}
-      ${btn('editTask','edit','Edit / Move',idAttr(t.id))}${btn('delTask','delete','Delete',idAttr(t.id),'ghost danger')}</div>` : ''}
-    </div></div>`;
+      ${btn('editTask','edit','Edit / Move',idAttr(t.id))}</div>` : ''}
+    </div>${del('task', t.id)}</div>`;
 }
 const taskList = (list, o={}) => list.map((t,i) => taskHTML(t, {...o, first:i===0, last:i===list.length-1})).join('');
-const examLine = e => `<div class="task"><div class="grow"><span class="tag exam">EXAM</span><b>${esc(subName(e.subjectId))}</b> <span class="muted">${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</span></div></div>`;
+const examLine = e => `<div class="task"><div class="grow"><span class="tag exam">EXAM</span><b>${esc(subName(e.subjectId))}</b> <span class="muted">${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</span></div>${del('exam', e.id)}</div>`;
 const empty = text => `<div class="muted">${text}</div>`;
 const quickAdd = (date, projectId) => `<form class="row" data-quick data-date="${date}" data-project="${esc(projectId)}">
   <input type="text" name="title" class="grow" placeholder="Quick add a task" aria-label="Task name" autocomplete="off" enterkeyhint="done"><button class="primary">Save</button></form>
@@ -526,24 +555,24 @@ const quickAdd = (date, projectId) => `<form class="row" data-quick data-date="$
 const seg = (name, value, options) => `<div class="seg">${options.map(([v,l]) => `<button data-act="seg" data-name="${name}" data-v="${v}" aria-pressed="${v===value}">${l}</button>`).join('')}</div>`;
 const backupDue = () => !data.lastBackup || Date.now() - Date.parse(data.lastBackup) > 864e5;
 
-function projectCard(p) {
+/* header: the card at the top of its own screen, which "Select all" must not include. */
+function projectCard(p, header) {
   const q = projectProgress(p);
   const left = p.target ? (d => d < 0 ? 'Target passed' : d === 0 ? 'Target today' : plural(d,'day') + ' left')(daysUntil(p.target)) : '';
   return `<div class="card link" data-act="openProject" ${idAttr(p.id)}><div class="row">
     <span class="badge" style="background:${p.color}">${icon(p.icon)}</span>
     <div class="grow"><b>${esc(p.name)}</b><div class="muted">${q.done}/${q.total} ${q.unit}${left ? ' · '+left : ''}${p.archived ? ' · Archived' : ''}</div></div>
-    <span class="count">${q.pct}%</span></div>${bar(q, p.color)}</div>`;
+    <span class="count">${q.pct}%</span>${header && selecting ? '' : del('project', p.id)}</div>${bar(q, p.color)}</div>`;
 }
 
 function subjectCards(edit) {
   let h = '';
   for (const s of data.subjects) {
     const q = progress([s]);
-    h += `<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b><span class="muted">${q.done}/${q.total} · ${q.pct}%</span></div>${bar(q)}
-      <div class="chips">${s.units.map(u => { const st = unitState(u.id); return `<span class="chip ${st}">${st==='done'?icon('check'):''}${esc(u.name)}</span>`; }).join('')}</div>`;
-    if (edit) h += `<div class="actions">${btn('renSubject','edit','Rename subject',idAttr(s.id))}${btn('delSubject','delete','Delete subject',idAttr(s.id),'ghost danger')}</div>
-      ${s.units.map(u => `<div class="task"><div class="grow">${esc(u.name)}</div><div class="actions">
-        ${btn('renUnit','edit','Rename',`${idAttr(u.id)} data-sub="${esc(s.id)}"`)}${btn('delUnit','delete','Delete',`${idAttr(u.id)} data-sub="${esc(s.id)}"`,'ghost danger')}</div></div>`).join('')}
+    h += `<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b><span class="muted">${q.done}/${q.total} · ${q.pct}%</span>${del('subject', s.id)}</div>${bar(q)}
+      <div class="chips">${s.units.map(u => { const st = unitState(u.id); return `<span class="chip ${st} ${edit?'':'has-del'}">${st==='done'?icon('check'):''}${esc(u.name)}${edit ? '' : del('unit', s.id, u.id)}</span>`; }).join('')}</div>`;
+    if (edit) h += `<div class="actions">${btn('renSubject','edit','Rename subject',idAttr(s.id))}</div>
+      ${s.units.map(u => `<div class="task"><div class="grow">${esc(u.name)}</div>${btn('renUnit','edit','Rename',`${idAttr(u.id)} data-sub="${esc(s.id)}"`)}${del('unit', s.id, u.id)}</div>`).join('')}
       ${btn('addUnit','add','Add unit',`data-sub="${esc(s.id)}"`)}`;
     h += '</div>';
   }
@@ -571,14 +600,14 @@ const examViews = {
     for (const e of sortedExams()) {
       h += `<div class="card"><div class="row"><div class="grow"><b>${esc(subName(e.subjectId) || 'Exam')}</b>
         <div class="muted">${fmtDate(e.date)}<br>${esc([fmtTime(e.start), fmtTime(e.end)].filter(Boolean).join(' – '))}</div></div>
-        <div class="count">${examStatus(e).text}</div></div>
-        <div class="actions">${btn('editExam','edit','Edit',idAttr(e.id))}${btn('delExam','delete','Delete',idAttr(e.id),'ghost danger')}</div></div>`;
+        <div class="count">${examStatus(e).text}</div>${del('exam', e.id)}</div>
+        <div class="actions">${btn('editExam','edit','Edit',idAttr(e.id))}</div></div>`;
     }
     h += `${btn('addExam','add','Add exam','','primary wide')}<h2>Daily routine (exam day)</h2><div class="card">`;
     data.routine.forEach((r,i) => {
       h += `<div class="task"><div class="grow"><div class="title">${esc(r.text)}</div><div class="muted">${esc(r.time)}</div>
         <div class="actions">${btn('rUp','up','',`${idAttr(r.id)} aria-label="Move up" ${i?'':'disabled'}`)}${btn('rDown','down','',`${idAttr(r.id)} aria-label="Move down" ${i<data.routine.length-1?'':'disabled'}`)}
-        ${btn('editRoutine','edit','Edit',idAttr(r.id))}${btn('delRoutine','delete','Delete',idAttr(r.id),'ghost danger')}</div></div></div>`;
+        ${btn('editRoutine','edit','Edit',idAttr(r.id))}</div></div>${del('routine', r.id)}</div>`;
     });
     return h + btn('addRoutine','add','Add routine step') + '</div>';
   },
@@ -601,14 +630,14 @@ const views = {
     if (next) {
       const p = progress(data.subjects);
       h += `<div class="card link" data-act="openProject" ${idAttr(examProj().id)}><div class="row"><div class="grow"><div class="big">${p.pct}%</div><div class="muted">${p.done} of ${p.total} units studied</div></div>
-        <div class="count">${esc(subName(next.subjectId))} exam<br>${examStatus(next).text}</div></div>${bar(p)}</div>`;
+        <div class="count">${esc(subName(next.subjectId))} exam<br>${examStatus(next).text}</div>${del('exam', next.id)}</div>${bar(p)}</div>`;
     }
     h += `<h2>Today's tasks (${list.filter(t=>t.done).length}/${list.length} done)</h2><div class="card">${quickAdd(d,'')}${
       exams.map(examLine).join('') + taskList(list) || empty('Nothing planned for today.')}</div>`;
     const due = data.habits.filter(x => x.freq === 'daily' || !doneNow(x) || x.log.includes(d));
     if (due.length) h += `<h2>Habits</h2><div class="card">${due.map(x => `<div class="task ${x.log.includes(d)?'done':''}">
       <input type="checkbox" data-habit="${esc(x.id)}" data-date="${d}" ${x.log.includes(d)?'checked':''} aria-label="Done: ${esc(x.name)}">
-      <div class="grow"><div class="title">${esc(x.name)}</div><div class="muted">${x.freq === 'weekly' ? 'Weekly' : 'Daily'} · ${streakText(x)}</div></div></div>`).join('')}</div>`;
+      <div class="grow"><div class="title">${esc(x.name)}</div><div class="muted">${x.freq === 'weekly' ? 'Weekly' : 'Daily'} · ${streakText(x)}</div></div>${del('habit', x.id)}</div>`).join('')}</div>`;
     h += `<h2>Pending from earlier (${pending.length})</h2><div class="card">${taskList(pending, {showDate:true, edit:true}) || empty('You are all caught up')}</div>`;
     const pinned = data.memos.filter(m => m.pinned);
     if (pinned.length) h += `<h2>Pinned notes</h2>${pinned.map(memoCard).join('')}`;
@@ -639,16 +668,16 @@ const views = {
 
   projects() {
     const live = data.projects.filter(p => !p.archived), old = data.projects.filter(p => p.archived);
-    return `<h2>Projects</h2>${live.map(projectCard).join('') || empty('No projects yet.')}
+    return `<h2>Projects</h2>${live.map(p => projectCard(p)).join('') || empty('No projects yet.')}
       ${btn('addProject','add','New project','','primary wide')}
-      ${old.length ? '<h2>Archived</h2>' + old.map(projectCard).join('') : ''}`;
+      ${old.length ? '<h2>Archived</h2>' + old.map(p => projectCard(p)).join('') : ''}`;
   },
 
   project() {
     const p = project(route.id);
     if (!p) return empty('This project no longer exists.');
-    let h = `<h2>${p.archived ? 'Archived project' : 'Project'}</h2>${projectCard(p)}<div class="actions">
-      ${btn('editProject','edit','Edit',idAttr(p.id))}${btn('archive','archive',p.archived?'Unarchive':'Archive',idAttr(p.id))}${btn('delProject','delete','Delete',idAttr(p.id),'ghost danger')}</div>`;
+    let h = `<h2>${p.archived ? 'Archived project' : 'Project'}</h2>${projectCard(p, true)}<div class="actions">
+      ${btn('editProject','edit','Edit',idAttr(p.id))}${btn('archive','archive',p.archived?'Unarchive':'Archive',idAttr(p.id))}</div>`;
     if (p.target) h += `<div class="muted">Target date: ${fmtDate(p.target)}</div>`;
     if (p.kind === 'exam') return h + seg('examTab', ui.examTab, [['timetable','Timetable'],['countdown','Exams & routine'],['subjects','Subjects']]) + examViews[ui.examTab](p);
     const mine = data.tasks.filter(t => t.projectId === p.id);
@@ -664,14 +693,14 @@ const views = {
     const list = liveTasks().filter(t => t.type !== 'rest');
     const all = ratio(list.filter(t => t.done).length, list.length);
     let h = `<h2>All tasks</h2><div class="card"><div class="big">${all.pct}%</div><div class="muted">${all.done} of ${all.total} tasks done</div>${bar(all)}</div>
-      <h2>By project</h2>${live.map(projectCard).join('') || empty('No active projects.')}`;
+      <h2>By project</h2>${live.map(p => projectCard(p)).join('') || empty('No active projects.')}`;
     if (examsActive()) {
       const p = progress(data.subjects);
       const count = type => { const l = data.tasks.filter(t => t.type === type); return `${l.filter(t=>t.done).length} / ${l.length}`; };
       h += `<h2>${esc(examProj().name)}: overall units</h2><div class="card"><div class="big">${p.pct}%</div><div class="muted">${p.done} of ${p.total} units</div>${bar(p)}
         <div class="muted">Study tasks: ${count('study')} · Revision tasks: ${count('revision')} (revision does not count toward units)</div></div><h2>By subject</h2>${subjectCards(false)}`;
     }
-    if (data.habits.length) h += `<h2>Habits</h2><div class="card">${data.habits.map(x => `<div class="task"><b class="grow">${esc(x.name)}</b><span class="muted">${streakText(x)}</span></div>`).join('')}</div>`;
+    if (data.habits.length) h += `<h2>Habits</h2><div class="card">${data.habits.map(x => `<div class="task"><b class="grow">${esc(x.name)}</b><span class="muted">${streakText(x)}</span>${del('habit', x.id)}</div>`).join('')}</div>`;
     return h;
   },
 
@@ -685,11 +714,11 @@ const views = {
     let h = `<h2>Habits</h2>${btn('addHabit','add','Add habit','','primary wide')}<h2></h2>`;
     const first = addDays(weekStart(today()), -28);
     for (const x of data.habits) {
-      h += `<div class="card"><div class="row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${x.freq === 'weekly' ? 'Weekly' : 'Daily'} · ${streakText(x)} · ${plural(x.log.length,'check')} in all</div></div></div>
+      h += `<div class="card"><div class="row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${x.freq === 'weekly' ? 'Weekly' : 'Daily'} · ${streakText(x)} · ${plural(x.log.length,'check')} in all</div></div>${del('habit', x.id)}</div>
         <div class="cal">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(d => `<span class="muted">${d}</span>`).join('')}${
           Array.from({length:35}, (_,i) => { const d = addDays(first, i), on = x.log.includes(d);
             return `<button class="${on?'on':''} ${d===today()?'today':''}" data-act="habitDay" ${idAttr(x.id)} data-v="${d}" aria-pressed="${on}" aria-label="${fmtDate(d)}" ${d>today()?'disabled':''}>${parseDate(d).getDate()}</button>`; }).join('')}</div>
-        <div class="actions">${btn('editHabit','edit','Edit',idAttr(x.id))}${btn('delHabit','delete','Delete',idAttr(x.id),'ghost danger')}</div></div>`;
+        <div class="actions">${btn('editHabit','edit','Edit',idAttr(x.id))}</div>${historyList(x)}</div>`;
     }
     return h + (data.habits.length ? empty('Tap a day to tick or untick it. The last 5 weeks are shown.') : empty('No habits yet. Try "Exercise" or "Coding practice".'));
   },
@@ -719,18 +748,18 @@ const views = {
   },
 
   trash() {
-    const items = data.trash.map(x => `<div class="card"><b>${esc(x.label)}</b><div class="muted">${esc(x.kind)} · deleted ${x.at ? fmtWhen(x.at) : ''}</div>
-      <div class="actions">${btn('restoreItem','reset','Restore',idAttr(x.id))}${btn('dropItem','delete','Delete forever',idAttr(x.id),'ghost danger')}</div></div>`).join('');
-    return `<h2>Trash</h2>${items || empty('Trash is empty.')}${data.trash.length ? btn('emptyTrash','delete','Empty Trash','','wide danger') : ''}`;
+    const items = data.trash.map(x => `<div class="card"><div class="row"><div class="grow"><b>${esc(x.label)}</b><div class="muted">${esc(x.kind)} · deleted ${x.at ? fmtWhen(x.at) : ''}</div></div>${del('trash', x.id)}</div>
+      ${selecting ? '' : `<div class="actions">${btn('restoreItem','reset','Restore',idAttr(x.id))}</div>`}</div>`).join('');
+    return `<h2>Trash</h2>${items || empty('Trash is empty.')}${data.trash.length && !selecting ? btn('emptyTrash','delete','Empty Trash','','wide danger') : ''}`
   }
 };
 
 function memoCard(m) {
   return `<div class="card"><div class="row"><b class="grow">${esc(m.title || 'Note')}</b>
-    ${btn('pin','pin','',`${idAttr(m.id)} aria-label="${m.pinned?'Unpin':'Pin'}" aria-pressed="${m.pinned}"`, m.pinned?'ghost on':'ghost')}</div>
+    ${btn('pin','pin','',`${idAttr(m.id)} aria-label="${m.pinned?'Unpin':'Pin'}" aria-pressed="${m.pinned}"`, m.pinned?'ghost on':'ghost')}${del('memo', m.id)}</div>
     ${m.body ? `<div class="pre">${esc(m.body)}</div>` : ''}
-    ${m.items.map(i => `<label class="sub ${i.done?'done':''}"><input type="checkbox" data-memocheck="${esc(m.id)}" data-item="${esc(i.id)}" ${i.done?'checked':''}><span>${esc(i.text)}</span></label>`).join('')}
-    <div class="actions">${btn('editMemo','edit','Edit',idAttr(m.id))}${btn('delMemo','delete','Delete',idAttr(m.id),'ghost danger')}</div></div>`;
+    ${m.items.map(i => `<div class="subrow"><label class="sub ${i.done?'done':''}"><input type="checkbox" data-memocheck="${esc(m.id)}" data-item="${esc(i.id)}" ${i.done?'checked':''}><span>${esc(i.text)}</span></label>${del('check', m.id, i.id)}</div>`).join('')}
+    <div class="actions">${btn('editMemo','edit','Edit',idAttr(m.id))}</div></div>`;
 }
 function memoList() {
   const q = ui.search.trim().toLowerCase();
@@ -743,10 +772,11 @@ function memoList() {
 let route = {tab:'today', view:'', id:''};
 function go(next) {
   route = {view:'', id:'', ...next};
+  stopSelecting();
   history.pushState(route, '');
   render(); scrollTo(0,0);
 }
-addEventListener('popstate', ev => { if (!canSave) return; $('#dlg').close(); route = ev.state || {tab:'today', view:'', id:''}; render(); });
+addEventListener('popstate', ev => { if (!canSave) return; $('#dlg').close(); $('#ask').close(); stopSelecting(); route = ev.state || {tab:'today', view:'', id:''}; render(); });
 
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyChrome() {
@@ -764,6 +794,7 @@ function render() {
   $('#backbtn').innerHTML = icon('back');
   $('#main').innerHTML = views[route.view || route.tab]();
   $('#nav').innerHTML = TABS.map(([id,label]) => `<button data-tab="${id}" ${id===route.tab?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('');
+  drawSelection();
 }
 
 /* ================= forms ================= */
@@ -789,16 +820,28 @@ const field = (label, name, value, type='text', extra='') =>
 const area = (label, name, value) => `<label for="m_${name}">${label}</label><textarea id="m_${name}" name="${name}">${esc(value)}</textarea>`;
 const select = (label, name, value, options) => `<label for="m_${name}">${label}</label><select id="m_${name}" name="${name}">${
   options.map(([v,l]) => `<option value="${esc(v)}" ${v===value?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
-/* One line per item; lines that did not change keep their tick. */
-function fromLines(text, old) {
-  const left = [...old];
-  return text.split('\n').map(x => x.trim()).filter(Boolean).map(line => {
-    const i = left.findIndex(o => o.text === line);
-    return i >= 0 ? left.splice(i, 1)[0] : {id:uid(), text:line, done:false};
-  });
+/* Existing items get their own row with a trash button; new ones are typed one per line. */
+function itemEditor(label, name, items) {
+  return (items.length ? `<label>${label}</label>` + items.map(i => `<div class="row edit-item" data-row="${esc(i.id)}">
+      <input type="text" class="grow" value="${esc(i.text)}" aria-label="${label}">
+      <button type="button" class="del" data-drop aria-label="Delete ${esc(i.text)}">${icon('delete')}</button></div>`).join('') : '')
+    + area(items.length ? 'Add more (one per line)' : label + ' (one per line)', name, '');
 }
-const toLines = items => items.map(i => i.text).join('\n');
-
+function readItems(form, name, old) {
+  const items = [], removed = [];
+  old.forEach((item, index) => {
+    const row = [...form.querySelectorAll('[data-row]')].find(r => r.dataset.row === item.id);
+    const text = row.hidden ? '' : row.querySelector('input').value.trim();
+    if (text) items.push({...item, text}); else removed.push({item, index});
+  });
+  for (const line of form.elements[name].value.split('\n').map(x => x.trim()).filter(Boolean)) items.push({id:uid(), text:line, done:false});
+  return {items, removed};
+}
+/* Items removed in a form go to Trash when the form is saved. */
+function trashRemoved(field, ownerId, removed) {
+  const ids = [...removed].reverse().map(r => toTrash(field === 'subs' ? 'Subtask' : 'Checklist item', r.item.text, {}, {[field]:[{ownerId, index:r.index, item:{...r.item}}]}));
+  if (ids.length) showUndo(ids.reverse());
+}
 const newTask = over => clean.tasks({id:uid(), type:'task', ...over});
 
 function taskForm(task, date, projectId) {
@@ -819,11 +862,11 @@ function taskForm(task, date, projectId) {
     ${select('Priority','priority',t.priority,[['','None'],['low','Low'],['med','Medium'],['high','High']])}
     ${select('Repeat','repeat',t.repeat,[['','Does not repeat'],['daily','Every day'],['weekly','Every week'],['monthly','Every month']])}
     ${area('Notes','note',t.note)}
-    ${area('Subtasks (one per line)','subtasks',toLines(t.subtasks))}`,
+    ${itemEditor('Subtasks','subtasks',t.subtasks)}`,
   f => {
     const exam = isExam(f.project.value);
     const next = {...t, title:f.title.value.trim(), date:f.date.value, slot:f.slot.value.trim(), projectId:f.project.value,
-      priority:f.priority.value, repeat:f.repeat.value, note:f.note.value.trim(), subtasks:fromLines(f.subtasks.value, t.subtasks),
+      priority:f.priority.value, repeat:f.repeat.value, note:f.note.value.trim(), subtasks:readItems(form, 'subtasks', t.subtasks).items,
       type: exam ? f.type.value : 'task', subjectId: exam ? f.subject.value : '',
       unitIds: exam ? [...form.querySelectorAll('[name=unit]:checked')].map(c => c.value) : []};
     if (exam && next.type === 'study' && !next.subjectId) return 'A study task needs a subject';
@@ -834,6 +877,7 @@ function taskForm(task, date, projectId) {
     const i = data.tasks.findIndex(x => x.id === next.id);
     if (i >= 0 && data.tasks[i].date === next.date && data.tasks[i].slot === next.slot) data.tasks[i] = next;
     else { if (i >= 0) data.tasks.splice(i, 1); place(next); }
+    trashRemoved('subs', next.id, readItems(form, 'subtasks', t.subtasks).removed);
   });
   const fill = () => {
     const units = subject(form.elements.subject.value)?.units ?? [];
@@ -875,13 +919,14 @@ function habitForm(x) {
 }
 
 function memoForm(m) {
-  openForm(m ? 'Edit note' : 'Add note',
+  const form = openForm(m ? 'Edit note' : 'Add note',
     field('Title','title',m?.title ?? '','text','autocomplete="off"') + area('Text','body',m?.body ?? '') +
-    area('Checklist (one item per line)','items',toLines(m?.items ?? [])),
+    itemEditor('Checklist','items',m?.items ?? []),
   f => {
-    const v = {title:f.title.value.trim(), body:f.body.value.trim(), items:fromLines(f.items.value, m?.items ?? []), updated:new Date().toISOString()};
+    const read = readItems(form, 'items', m?.items ?? []);
+    const v = {title:f.title.value.trim(), body:f.body.value.trim(), items:read.items, updated:new Date().toISOString()};
     if (!v.title && !v.body && !v.items.length) return 'Write something';
-    if (m) Object.assign(m, v); else data.memos.push(clean.memos({id:uid(), ...v}));
+    if (m) { Object.assign(m, v); trashRemoved('checks', m.id, read.removed); } else data.memos.push(clean.memos({id:uid(), ...v}));
   });
 }
 
@@ -917,29 +962,258 @@ function nameForm(title, value, apply) {
   });
 }
 
-/* ================= Trash ================= */
+/* ================= deleting, Trash and Undo ================= */
+let selecting = false, undoIds = [], undoTimer;
+const picked = new Set();
+const find = (list, id) => data[list].find(x => x.id === id);
+const LIST_OF = {task:'tasks', project:'projects', subject:'subjects', habit:'habits', memo:'memos', exam:'exams', routine:'routine', trash:'trash'};
+
+/* A "ref" points at one item: kind|id, or kind|ownerId|itemId. Returns its name, or null if it is gone. */
+function nameOf(ref) {
+  const [kind, a, b] = ref.split('|');
+  if (kind === 'subtask') return find('tasks', a)?.subtasks.find(x => x.id === b)?.text ?? null;
+  if (kind === 'check') return find('memos', a)?.items.find(x => x.id === b)?.text ?? null;
+  if (kind === 'unit') { const u = subject(a)?.units.find(x => x.id === b); return u ? subName(a) + ' ' + u.name : null; }
+  if (kind === 'day') { const h = find('habits', a); return h?.log.includes(b) ? `${h.name}, ${fmtDate(b)}` : null; }
+  const x = find(LIST_OF[kind], a);
+  if (!x) return null;
+  if (kind === 'task') return taskTitle(x);
+  if (kind === 'exam') return (subName(x.subjectId) || 'Unnamed') + ' exam';
+  if (kind === 'routine') return x.text;
+  if (kind === 'memo') return x.title || 'Note';
+  if (kind === 'trash') return x.label;
+  return x.name;
+}
+/* The trash button, or a tick box while selecting. */
+function del(...parts) {
+  const ref = parts.join('|'), name = esc(nameOf(ref));
+  if (selecting) return `<button type="button" class="del pick" data-pick="${esc(ref)}" aria-pressed="${picked.has(ref)}" aria-label="Select ${name}">${icon(picked.has(ref) ? 'picked' : 'box')}</button>`;
+  return `<button type="button" class="del" data-del="${esc(ref)}" aria-label="Delete ${name}">${icon('delete')}</button>`;
+}
+const openHistory = new Set();
+function historyList(h) {
+  if (!h.log.length) return '';
+  const all = [...h.log].reverse(), shown = openHistory.has(h.id) || selecting ? all : all.slice(0, 3);
+  return `<div class="muted" style="margin-top:8px">History</div>${shown.map(d => `<div class="task"><div class="grow">${fmtDate(d)}</div>${del('day', h.id, d)}</div>`).join('')}
+    ${all.length > 3 && !selecting ? btn('history', openHistory.has(h.id) ? 'up' : 'down', openHistory.has(h.id) ? 'Show less' : `Show all ${all.length}`, idAttr(h.id)) : ''}`;
+}
+
+/* A small question box. Resolves to the chosen value, or null for Cancel. */
+function ask(title, text, buttons) {
+  const box = $('#ask');
+  box.innerHTML = `<h3>${esc(title)}</h3><p class="pre">${esc(text)}</p>
+    <div class="row" style="flex-wrap:wrap"><button type="button" class="grow" data-answer="">Cancel</button>${buttons.map(([v,l]) => `<button type="button" class="grow primary" data-answer="${v}">${l}</button>`).join('')}</div>`;
+  return new Promise(done => {
+    let answer = null;
+    box.querySelectorAll('[data-answer]').forEach(b => b.onclick = () => { answer = b.dataset.answer || null; box.close(); });
+    box.addEventListener('close', () => done(answer), {once:true});
+    box.showModal();
+  });
+}
+
+/* Makes a Trash entry. Call it before removing, so positions are remembered. Returns its id. */
 function toTrash(kind, label, add, extra={}) {
-  data.trash.unshift({id:uid(), kind, label, at:new Date().toISOString(), add:structuredClone(add), units:[], relink:[], ...extra});
+  const pos = {};
+  for (const k in add) for (const item of add[k]) pos[item.id] = data[k].findIndex(x => x.id === item.id);
+  const entry = {id:uid(), kind, label, at:new Date().toISOString(), add:structuredClone(add), units:[], relink:[], pos, subs:[], checks:[], days:[], patch:[], spawned:'', ...extra};
+  data.trash.unshift(entry);
+  return entry.id;
 }
-/* Removes items from one list and puts them in Trash. */
-function remove(listName, kind, id, label) {
-  if (!confirm(`Delete "${label}"?\n\nIt goes to Trash, where you can restore it.`)) return;
-  toTrash(kind, label, {[listName]: data[listName].filter(x => x.id === id)});
-  data[listName] = data[listName].filter(x => x.id !== id);
-  commit();
+const without = (list, items) => { const ids = new Set(items.map(x => x.id)); data[list] = data[list].filter(x => !ids.has(x.id)); };
+
+/* True when something else in the selection already takes this item with it. */
+function covered(ref, set) {
+  const [kind, a] = ref.split('|'), exam = examProj(), allExams = exam && set.has('project|' + exam.id);
+  if (kind === 'subtask') return set.has('task|' + a) || covered('task|' + a, set);
+  if (kind === 'check') return set.has('memo|' + a);
+  if (kind === 'day') return set.has('habit|' + a);
+  if (kind === 'unit') return set.has('subject|' + a) || allExams;
+  if (kind === 'subject' || kind === 'routine') return allExams;
+  if (kind === 'exam') return allExams || set.has('subject|' + find('exams', a)?.subjectId);
+  if (kind === 'task') { const t = find('tasks', a); return !!t && (set.has('project|' + t.projectId) || set.has('subject|' + t.subjectId)); }
+  return false;
 }
-function restoreItem(entry) {
-  if (entry.units.some(u => !subject(u.subjectId) && !entry.add.subjects?.some(s => s.id === u.subjectId)))
-    return toast('Restore its subject first');
-  for (const k of LISTS) for (const item of entry.add[k] ?? []) {
-    if (data[k].some(x => x.id === item.id)) continue;
-    if (k === 'tasks') place(item); else data[k].push(item);
+
+function deleteTask(t, scope) {
+  const before = data.tasks.filter(x => x.nextId === t.id);
+  const patch = before.map(x => ({taskId:x.id, repeat:x.repeat, nextId:x.nextId}));
+  const gone = [t];
+  let spawned = '';
+  if (scope === 'future') {
+    for (let n = find('tasks', t.nextId); n && !gone.includes(n); n = find('tasks', n.nextId)) gone.push(n);
+    before.forEach(x => { x.repeat = ''; delete x.nextId; });
+  } else if (t.repeat && t.date && !t.nextId) {
+    /* "Only this day": the series carries on from the next date. */
+    const anchor = t.anchor ?? parseDate(t.date).getDate();
+    const next = {...t, id:uid(), date:stepDate(t.date, t.repeat, anchor), anchor, done:false, subtasks:t.subtasks.map(x => ({...x, id:uid(), done:false}))};
+    spawned = next.id;
+    place(next);
+    before.forEach(x => x.nextId = next.id);
+  }
+  const id = toTrash('Task', taskTitle(t), {tasks:gone}, {patch, spawned});
+  without('tasks', gone);
+  return id;
+}
+
+/* Moves one item to Trash and returns the Trash entry id. */
+function deleteOne(ref, scope) {
+  const [kind, a, b] = ref.split('|');
+  if (kind === 'trash') { data.trash = data.trash.filter(x => x.id !== a); return null; }
+  const name = nameOf(ref);
+  if (name === null) return null;
+  if (kind === 'task') return deleteTask(find('tasks', a), scope);
+  if (kind === 'subtask' || kind === 'check') {
+    const owner = find(kind === 'check' ? 'memos' : 'tasks', a), list = kind === 'check' ? owner.items : owner.subtasks;
+    const index = list.findIndex(x => x.id === b);
+    const id = toTrash(kind === 'check' ? 'Checklist item' : 'Subtask', name, {}, {[kind === 'check' ? 'checks' : 'subs']:[{ownerId:a, index, item:{...list[index]}}]});
+    list.splice(index, 1);
+    return id;
+  }
+  if (kind === 'day') {
+    const h = find('habits', a);
+    const id = toTrash('Habit history', name, {}, {days:[{habitId:a, date:b}]});
+    h.log = h.log.filter(d => d !== b);
+    return id;
+  }
+  if (kind === 'unit') {
+    const s = subject(a), index = s.units.findIndex(u => u.id === b);
+    const using = data.tasks.filter(t => t.unitIds.includes(b));
+    const gone = using.filter(t => t.unitIds.length === 1 && !t.note && !t.title);
+    const id = toTrash('Unit', name, {tasks:gone}, {units:[{subjectId:a, index, unit:{...s.units[index]}}],
+      relink: using.filter(t => !gone.includes(t)).map(t => ({taskId:t.id, unitId:b}))});
+    s.units.splice(index, 1);
+    without('tasks', gone);
+    using.forEach(t => t.unitIds = t.unitIds.filter(x => x !== b));
+    return id;
+  }
+  const item = find(LIST_OF[kind], a), add = {[LIST_OF[kind]]:[item]};
+  if (kind === 'project') {
+    add.tasks = data.tasks.filter(t => t.projectId === a);
+    if (item.kind === 'exam') Object.assign(add, {subjects:[...data.subjects], exams:[...data.exams], routine:[...data.routine]});
+  }
+  if (kind === 'subject') {
+    add.tasks = data.tasks.filter(t => t.subjectId === a);
+    add.exams = data.exams.filter(e => e.subjectId === a);
+  }
+  const id = toTrash({task:'Task', project:'Project', subject:'Subject', habit:'Habit', memo:'Note', exam:'Exam', routine:'Routine row'}[kind], name, add);
+  for (const k in add) without(k, add[k]);
+  return id;
+}
+
+/* What is inside a project or subject, for the question before deleting. */
+function inside(refs) {
+  const lines = [];
+  for (const ref of refs) {
+    const [kind, a] = ref.split('|');
+    if (kind === 'project') {
+      const p = find('projects', a), exam = p.kind === 'exam';
+      const units = exam ? data.subjects.reduce((n,s) => n + s.units.length, 0) : 0;
+      lines.push(`${p.name}: ${plural(data.tasks.filter(t => t.projectId === a).length,'task')} and ${plural(units,'unit')} inside` +
+        (exam ? `, plus ${plural(data.subjects.length,'subject')}, ${plural(data.exams.length,'exam')} and ${plural(data.routine.length,'routine row')}` : ''));
+    }
+    if (kind === 'subject') lines.push(`${subName(a)}: ${plural(data.tasks.filter(t => t.subjectId === a).length,'task')} and ${plural(subject(a).units.length,'unit')} inside, plus ${plural(data.exams.filter(e => e.subjectId === a).length,'exam')}`);
+    if (kind === 'unit') {
+      const id = ref.split('|')[2], n = data.tasks.filter(t => t.unitIds.includes(id)).length;
+      if (n) lines.push(`${nameOf(ref)} is used by ${plural(n,'task')}. A task with nothing else left goes to Trash too.`);
+    }
+  }
+  return lines.join('\n');
+}
+
+async function requestDelete(refs) {
+  const all = [...new Set(refs)].filter(r => nameOf(r) !== null), set = new Set(all);
+  const list = all.filter(r => !covered(r, set));
+  if (!list.length) return toast('Nothing selected');
+  const what = list.length === 1 ? `"${nameOf(list[0])}"` : plural(list.length, 'item');
+  if (list[0].startsWith('trash|')) {
+    if (!await ask(`Delete ${what} forever?`, 'This cannot be undone.', [['yes','Delete']])) return;
+    list.forEach(r => deleteOne(r));
+    stopSelecting(); commit(); return toast('Deleted forever');
+  }
+  const repeating = list.some(r => r.startsWith('task|') && find('tasks', r.split('|')[1]).repeat);
+  const text = [inside(list), 'It moves to Trash, where you can restore it.', repeating ? 'This includes a repeating task. What should be deleted?' : ''].filter(Boolean).join('\n\n');
+  const scope = await ask(`Delete ${what}?`, text, repeating ? [['one','Only this day'], ['future','This and future days']] : [['yes','Delete']]);
+  if (!scope) return;
+  const ids = list.map(r => deleteOne(r, scope)).filter(Boolean);
+  stopSelecting();
+  if (route.view === 'project' && !project(route.id)) go({tab:'projects'}); else render();
+  save();
+  showUndo(ids);
+}
+
+/* Puts one Trash entry back. Returns why not, or '' when done. */
+function putBack(entry) {
+  if (entry.units.some(u => !subject(u.subjectId) && !entry.add.subjects?.some(s => s.id === u.subjectId))) return 'Restore its subject first';
+  if (entry.subs.some(c => !find('tasks', c.ownerId))) return 'Restore its task first';
+  if (entry.checks.some(c => !find('memos', c.ownerId))) return 'Restore its note first';
+  if (entry.days.some(d => !find('habits', d.habitId))) return 'Restore its habit first';
+  const at = item => entry.pos[item.id] ?? Infinity;
+  for (const k of LISTS) for (const item of [...(entry.add[k] ?? [])].sort((x,y) => at(x) - at(y))) {
+    if (!find(k, item.id)) data[k].splice(Math.min(at(item), data[k].length), 0, structuredClone(item));
   }
   for (const u of entry.units) { const s = subject(u.subjectId); if (!s.units.some(x => x.id === u.unit.id)) s.units.splice(u.index, 0, u.unit); }
-  for (const r of entry.relink) { const t = data.tasks.find(t => t.id === r.taskId); if (t && !t.unitIds.includes(r.unitId)) t.unitIds.push(r.unitId); }
+  for (const [rows, list, key] of [[entry.subs,'tasks','subtasks'], [entry.checks,'memos','items']])
+    for (const c of rows) { const items = find(list, c.ownerId)[key]; if (!items.some(x => x.id === c.item.id)) items.splice(c.index, 0, c.item); }
+  for (const d of entry.days) { const h = find('habits', d.habitId); if (!h.log.includes(d.date)) h.log = [...h.log, d.date].sort(); }
+  for (const r of entry.relink) {
+    /* The task may itself be in Trash; then fix the copy waiting there. */
+    const tasks = [find('tasks', r.taskId), ...data.trash.flatMap(x => x.add.tasks ?? []).filter(t => t.id === r.taskId)].filter(Boolean);
+    for (const t of tasks) if (!t.unitIds.includes(r.unitId)) t.unitIds.push(r.unitId);
+  }
+  for (const p of entry.patch) {
+    const t = find('tasks', p.taskId);
+    if (t) { t.repeat = p.repeat; if (p.nextId) t.nextId = p.nextId; else delete t.nextId; }
+  }
+  const extra = entry.spawned && find('tasks', entry.spawned);
+  if (extra) {
+    if (!extra.done && !extra.nextId) without('tasks', [extra]);
+    else { const t = find('tasks', entry.add.tasks[0].id); if (t) t.nextId = extra.id; }
+  }
   data.trash = data.trash.filter(x => x !== entry);
-  commit(); toast('Restored');
+  return '';
 }
+/* Restores several, newest first, going round again for items that waited for a parent. */
+function restoreEntries(ids) {
+  let waiting = data.trash.filter(x => ids.includes(x.id)), reason = '', moved = true;
+  const total = waiting.length;
+  while (waiting.length && moved) {
+    moved = false;
+    waiting = waiting.filter(entry => { const why = putBack(entry); if (why) { reason = why; return true; } moved = true; return false; });
+  }
+  stopSelecting(); commit();
+  toast(waiting.length ? reason : total > 1 ? `Restored ${total} items` : 'Restored');
+}
+async function requestRestore(ids) {
+  if (!ids.length) return toast('Nothing selected');
+  const what = ids.length === 1 ? `"${find('trash', ids[0]).label}"` : plural(ids.length, 'item');
+  if (await ask(`Restore ${what}?`, 'It goes back where it was.', [['yes','Restore']])) restoreEntries(ids);
+}
+
+function showUndo(ids) {
+  if (!ids.length) return;
+  undoIds = ids;
+  $('#toast').textContent = '';
+  $('#undobar').innerHTML = `<span class="grow">${ids.length === 1 ? 'Moved to Trash' : ids.length + ' items moved to Trash'}</span><button class="primary" data-undo>Undo</button>`;
+  $('#undobar').hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndo, 10000);
+}
+function hideUndo() { $('#undobar').hidden = true; undoIds = []; }
+
+/* ---- Select mode ---- */
+function stopSelecting() { selecting = false; picked.clear(); }
+function drawSelection() {
+  document.body.classList.toggle('selecting', selecting);
+  $('#selectbtn').hidden = selecting || !$('#main').querySelector('[data-del]');
+  $('#selbar').hidden = !selecting;
+  if (!selecting) return;
+  const trash = route.view === 'trash';
+  $('#selbar').innerHTML = `<div class="muted" style="text-align:center;margin-bottom:6px">${picked.size} selected</div><div class="row">
+    <button data-bar="all">Select all</button><button data-bar="cancel">Cancel</button>
+    ${trash ? '<button data-bar="restore">Restore</button>' : ''}<button class="danger" data-bar="delete">Delete</button></div>`;
+}
+function pick(ref) { picked.has(ref) ? picked.delete(ref) : picked.add(ref); render(); }
+$('#selectbtn').onclick = () => { selecting = true; picked.clear(); hideUndo(); render(); };
 
 /* ================= backup ================= */
 function download(text, name) {
@@ -961,6 +1235,7 @@ async function replaceData(next, message) {
   catch { return toast('Could not keep a safety copy, so nothing was changed'); }
   previous = copy;
   next.lastBackup = data.lastBackup;
+  stopSelecting(); hideUndo();
   data = next; commit(); toast(message);
 }
 async function chooseRestore(file) {
@@ -995,40 +1270,25 @@ const actions = {
 
   addTask: el => taskForm(null, el.dataset.date, el.dataset.project),
   editTask: el => taskForm(byId('tasks', el)),
-  delTask: el => remove('tasks', 'Task', el.dataset.id, taskTitle(byId('tasks', el))),
   up: el => moveTask(el, -1),
   down: el => moveTask(el, 1),
 
   addProject: () => projectForm(),
   editProject: el => projectForm(byId('projects', el)),
   archive: el => { const p = byId('projects', el); p.archived = !p.archived; commit(); toast(p.archived ? 'Archived. Find it under Projects.' : 'Unarchived'); },
-  delProject: el => {
-    const p = byId('projects', el), tasks = data.tasks.filter(t => t.projectId === p.id), exam = p.kind === 'exam';
-    if (!confirm(`Delete project "${p.name}"?\n\nThe project and ${plural(tasks.length,'task')}${exam ? ', plus its subjects, exams and routine,' : ''} go to Trash. To only hide it, use Archive.`)) return;
-    const add = {projects:[p], tasks, ...(exam ? {subjects:data.subjects, exams:data.exams, routine:data.routine} : {})};
-    toTrash('Project', p.name, add);
-    data.projects = data.projects.filter(x => x !== p);
-    data.tasks = data.tasks.filter(t => t.projectId !== p.id);
-    if (exam) { data.subjects = []; data.exams = []; data.routine = []; }
-    go({tab:'projects'}); save();
-  },
-
   addHabit: () => habitForm(),
   editHabit: el => habitForm(byId('habits', el)),
-  delHabit: el => remove('habits', 'Habit', el.dataset.id, byId('habits', el).name),
+  history: el => { openHistory.has(el.dataset.id) ? openHistory.delete(el.dataset.id) : openHistory.add(el.dataset.id); render(); },
   habitDay: el => { toggleHabit(byId('habits', el), el.dataset.v); commit(); },
 
   addMemo: () => memoForm(),
   editMemo: el => memoForm(byId('memos', el)),
-  delMemo: el => remove('memos', 'Note', el.dataset.id, byId('memos', el).title || 'Note'),
   pin: el => { const m = byId('memos', el); m.pinned = !m.pinned; commit(); },
 
   addExam: () => examForm(),
   editExam: el => examForm(byId('exams', el)),
-  delExam: el => remove('exams', 'Exam', el.dataset.id, subName(byId('exams', el).subjectId) + ' exam'),
   addRoutine: () => routineForm(),
   editRoutine: el => routineForm(byId('routine', el)),
-  delRoutine: el => remove('routine', 'Routine step', el.dataset.id, byId('routine', el).text),
   rUp: el => { const i = data.routine.findIndex(r => r.id === el.dataset.id); swap(data.routine, i, i-1); },
   rDown: el => { const i = data.routine.findIndex(r => r.id === el.dataset.id); swap(data.routine, i, i+1); },
 
@@ -1041,34 +1301,10 @@ const actions = {
       data.subjects.push({id:uid(), name, units: Array.from({length:n}, (_,i) => ({id:uid(), name:'Unit '+(i+1)}))});
     }),
   renSubject: el => { const s = byId('subjects', el); nameForm('Rename subject', s.name, v => s.name = v); },
-  delSubject: el => {
-    const s = byId('subjects', el);
-    const tasks = data.tasks.filter(t => t.subjectId === s.id), exams = data.exams.filter(e => e.subjectId === s.id);
-    if (!confirm(`Delete subject "${s.name}"?\n\nIts units, ${plural(tasks.length,'task')} and ${plural(exams.length,'exam')} go to Trash.`)) return;
-    toTrash('Subject', s.name, {subjects:[s], tasks, exams});
-    data.subjects = data.subjects.filter(x => x !== s);
-    data.tasks = data.tasks.filter(t => t.subjectId !== s.id);
-    data.exams = data.exams.filter(e => e.subjectId !== s.id);
-    commit();
-  },
   addUnit: el => { const s = subject(el.dataset.sub); nameForm('Add unit to '+s.name, 'Unit '+(s.units.length+1), v => s.units.push({id:uid(), name:v})); },
   renUnit: el => { const u = subject(el.dataset.sub).units.find(u => u.id === el.dataset.id); nameForm('Rename unit', u.name, v => u.name = v); },
-  delUnit: el => {
-    const s = subject(el.dataset.sub), id = el.dataset.id, index = s.units.findIndex(u => u.id === id), unit = s.units[index];
-    const using = data.tasks.filter(t => t.unitIds.includes(id));
-    if (!confirm(`Delete "${unit.name}" from ${s.name}?${using.length ? `\n\nIt will be removed from ${plural(using.length,'task')}. Tasks left with no unit and no note go to Trash too.` : ''}`)) return;
-    const gone = using.filter(t => t.unitIds.length === 1 && !t.note && !t.title);
-    toTrash('Unit', `${s.name} ${unit.name}`, {tasks:gone}, {units:[{subjectId:s.id, index, unit:{...unit}}],
-      relink: using.filter(t => !gone.includes(t)).map(t => ({taskId:t.id, unitId:id}))});
-    s.units.splice(index, 1);
-    data.tasks = data.tasks.filter(t => !gone.includes(t));
-    using.forEach(t => t.unitIds = t.unitIds.filter(x => x !== id));
-    commit();
-  },
-
-  restoreItem: el => restoreItem(byId('trash', el)),
-  dropItem: el => { if (confirm('Delete forever? This cannot be undone.')) { data.trash = data.trash.filter(x => x.id !== el.dataset.id); commit(); } },
-  emptyTrash: () => { if (confirm(`Empty Trash? ${plural(data.trash.length,'item')} will be deleted forever.`)) { data.trash = []; commit(); } },
+  restoreItem: el => requestRestore([el.dataset.id]),
+  emptyTrash: async () => { if (await ask(`Empty Trash?`, `${plural(data.trash.length,'item')} will be deleted forever.`, [['yes','Delete']])) { data.trash = []; commit(); } },
 
   persist: async () => { await askPersist(); render(); toast(persisted ? 'Granted' : 'The browser did not grant it yet'); },
   backup,
@@ -1102,10 +1338,30 @@ function moveTask(el, dir) {
 function toggleHabit(h, date) { h.log = h.log.includes(date) ? h.log.filter(d => d !== date) : [...h.log, date].sort(); }
 
 document.addEventListener('click', ev => {
+  const hit = name => ev.target.closest(`[data-${name}]`);
+  if (hit('del')) return requestDelete([hit('del').dataset.del]);
+  if (hit('pick')) return pick(hit('pick').dataset.pick);
+  if (hit('undo')) { const ids = undoIds; hideUndo(); return restoreEntries(ids); }
+  if (hit('drop')) {
+    const row = ev.target.closest('[data-row]');
+    return ask(`Delete "${row.querySelector('input').value}"?`, 'It moves to Trash when you save.', [['yes','Delete']]).then(yes => { if (yes) row.hidden = true; });
+  }
+  if (hit('bar')) {
+    const what = hit('bar').dataset.bar;
+    if (what === 'cancel') { stopSelecting(); return render(); }
+    if (what === 'all') { $('#main').querySelectorAll('[data-pick]').forEach(b => picked.add(b.dataset.pick)); return render(); }
+    if (what === 'delete') return requestDelete([...picked]);
+    return requestRestore([...picked].map(r => r.split('|')[1]));
+  }
   const nav = ev.target.closest('[data-tab]');
   if (nav) return go({tab:nav.dataset.tab});
   const el = ev.target.closest('[data-act]');
-  if (el) actions[el.dataset.act](el);
+  if (!el) return;
+  if (selecting && ['editTask','openProject'].includes(el.dataset.act)) {
+    const box = (el.closest('.task') ?? el).querySelector('[data-pick]');
+    return box && pick(box.dataset.pick);
+  }
+  actions[el.dataset.act](el);
 });
 document.addEventListener('submit', ev => {
   const q = ev.target.closest('[data-quick]');
@@ -1144,7 +1400,7 @@ darkQuery.addEventListener('change', () => canSave && applyChrome());
 /* Refresh countdowns and the date, unless the user is typing. */
 function refresh() {
   const typing = document.activeElement?.matches('input[type=text],input[type=search],textarea,select') || $('[data-quick] input')?.value;
-  if (!$('#dlg').open && !typing) render();
+  if (!$('#dlg').open && !$('#ask').open && !typing) render();
 }
 setInterval(refresh, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
