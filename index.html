@@ -91,26 +91,22 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .trow{display:flex;align-items:center;gap:8px;min-width:0}
 .trow>.link{flex:1;min-width:0;min-height:40px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
 .tbtns{display:flex;align-items:center;gap:2px;flex:none}
-.tbtns button,.tbtns button.del{width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:0;border-radius:10px;background:none;align-self:center}
-.tbtns .ic,.tcard .subrow .del .ic{width:22px;height:22px}
+.tbtns button,.tbtns button.del{width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border:0;border-radius:10px;background:none;align-self:center}
+.tbtns button .ic,.tcard .subrow .del .ic,.examline>.del .ic{width:18px;height:18px}
 .tbtns button.tbtn{color:var(--muted)}
 .tbtns button.wipbtn{color:var(--warn)}
 .tbtns button.wipbtn[aria-pressed=true]{background:var(--soft)}
 .tbtns button.wipbtn[aria-pressed=true] .ic{fill:currentColor}
 .taskbar button[data-v=wip][aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:var(--card)}
-.tcard .sublist{padding-left:32px}
-.tcard .subrow .del{width:40px;height:40px;min-width:40px;min-height:40px;align-self:center}
+.tcard .sublist{padding-left:28px}
+.task.tcard.wip{padding-left:10px}
+.trow>input[type=checkbox]{align-self:center}
+.tcard .subrow .del{width:36px;height:36px;min-width:36px;min-height:36px;align-self:center}
 .tcard .subrow{min-height:40px}
 .tcard .subrow .sub{min-height:40px;overflow-wrap:anywhere}
+.tcard input[type=checkbox],.tcard .sub input[type=checkbox]{width:20px;height:20px}
 .listtools{display:flex;justify-content:flex-end}
-.task.examline>button.del{width:40px;height:40px;min-width:40px;min-height:40px;align-self:center}
-#fab{position:fixed;z-index:6;right:max(16px,calc(50% - 304px));bottom:calc(76px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;padding:0;background:var(--accent);border-color:var(--accent);color:var(--on);box-shadow:0 4px 14px #0006}
-#fab .ic{width:28px;height:28px}
-#fab[hidden],body:has(dialog[open]) #fab{display:none}
-body.has-fab{padding-bottom:calc(152px + env(safe-area-inset-bottom))}
-body.has-fab #toast{bottom:calc(144px + env(safe-area-inset-bottom))}
-body:has(#undobar:not([hidden])) #fab{bottom:calc(140px + env(safe-area-inset-bottom))}
-body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(216px + env(safe-area-inset-bottom))}
+.task.examline>button.del{width:36px;height:36px;min-width:36px;min-height:36px;align-self:center}
 @media (max-width:360px){main{padding-left:8px;padding-right:8px}.card{padding-left:8px;padding-right:8px}.trow{gap:6px}header{padding-left:8px;padding-right:8px}}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0 0}
 .facts dt{color:var(--muted);font-size:.85rem}
@@ -152,6 +148,48 @@ dialog h3{margin:0}
 #toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:.9rem;width:max-content;max-width:90vw;z-index:9}
 #toast:empty{display:none}
 body.selecting #toast{bottom:calc(190px + env(safe-area-inset-bottom))}
+#fab{position:fixed;z-index:6;right:12px;bottom:calc(67px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;border-radius:50%;padding:0;background:var(--accent);border-color:var(--accent);color:var(--on);box-shadow:0 3px 10px #0005}
+#fab .ic{width:26px;height:26px}
+#fab[hidden],body:has(dialog[open]) #fab{display:none}
+body.has-fab{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+body.has-fab::after{content:'';position:fixed;left:0;right:0;bottom:calc(61px + env(safe-area-inset-bottom));height:60px;background:var(--bg);border-top:1px solid var(--line);z-index:5}
+body.has-fab #toast,body.has-fab #undobar{bottom:calc(128px + env(safe-area-inset-bottom))}
+body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(196px + env(safe-area-inset-bottom))}
+/* wide screens have room beside the column, so no strip is needed */
+@media (min-width:800px){
+  #fab{right:calc(50% - 388px);bottom:calc(80px + env(safe-area-inset-bottom));width:56px;height:56px;min-width:56px}
+  body.has-fab::after{display:none}
+  body.has-fab{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+  body.has-fab #toast,body.has-fab #undobar{bottom:calc(72px + env(safe-area-inset-bottom))}
+  body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(144px + env(safe-area-inset-bottom))}
+}
+
+/* ---- light animations: short, transform and opacity only, never looping ---- */
+button{transition:transform .15s ease,background-color .2s,color .2s,border-color .2s}
+button:active:not(:disabled){transform:scale(.93)}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;border:2px solid var(--muted);border-radius:6px;background:transparent;transition:background-color .15s,border-color .15s,transform .15s;cursor:pointer}
+input[type=checkbox]::after{content:'';width:5px;height:10px;margin-top:-2px;border:solid var(--on);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);transition:transform .15s ease}
+input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked::after{transform:rotate(45deg) scale(1)}
+input[type=checkbox]:active{transform:scale(.88)}
+input[type=checkbox].pop:checked::after{animation:tick .2s ease}
+@keyframes tick{from{transform:rotate(45deg) scale(0)}}
+.pop.wipbtn,.pop.tag{animation:pop .22s ease}
+@keyframes pop{from{transform:scale(.7);opacity:.3}}
+@keyframes rise{from{transform:translateY(8px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+#main.screen-in>*:not(.taskbar){animation:rise .18s ease}
+#main .enter{animation:rise .22s ease}
+.ghost-row{position:fixed;z-index:4;margin:0;pointer-events:none;animation:leave .2s ease forwards}
+@keyframes leave{to{transform:translateX(32px);opacity:0}}
+dialog[open]{animation:rise .18s ease}
+dialog[open]::backdrop{animation:fade .18s ease}
+#undobar:not([hidden]),#selbar:not([hidden]){animation:rise .18s ease}
+#toast:not(:empty){animation:fade .18s ease}
+.bar i{width:100%;transform-origin:left}
+.bar i.fill{animation:fill .25s ease}
+@keyframes fill{from{transform:scaleX(var(--from,0))}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -232,7 +270,7 @@ const daysUntil = s => Math.round((parseDate(s) - parseDate(today())) / 864e5);
 const plural = (n, w) => `${n} ${w}${n===1?'':'s'}`;
 const btn = (act, ic, text, attrs='', cls='ghost') => `<button class="${cls}" data-act="${act}" ${attrs}>${ic ? icon(ic) : ''}${text}</button>`;
 const idAttr = id => `data-id="${esc(id)}"`;
-const bar = (p, color) => `<div class="bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.pct}%${color ? ';background:'+color : ''}"></i></div>`;
+const bar = (p, color) => `<div class="bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"><i style="transform:scaleX(${p.pct/100})${color ? ';background:'+color : ''}"></i></div>`;
 const ratio = (done, total) => ({done, total, pct: total ? Math.round(done*100/total) : 0});
 
 /* ================= data shape ================= */
@@ -874,11 +912,50 @@ function applyChrome() {
   $('#themebtn').innerHTML = icon(dark ? 'sun' : 'moon');
   $('#apptitle').textContent = document.title = appName();
 }
+/* Effects only decorate what was already drawn and saved; nothing waits for them. */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let lastScreen = '', popTarget = '';
+const screenKey = () => [route.tab, route.view, route.id, ui.examTab, ui.calMode, ui.status, ui.month, ui.day].join('|');
+function snapshot() {
+  return {rows: new Map([...$('#main').querySelectorAll('.tcard')].map(el => [el.dataset.tid, {el, box: el.getBoundingClientRect()}])),
+    bars: [...$('#main').querySelectorAll('.bar i')].map(el => el.style.transform)};
+}
+/* A copy of a removed card fades away on top; the real list has already moved on. */
+function ghost({el, box}) {
+  if (box.bottom < 0 || box.top > innerHeight) return;
+  const copy = el.cloneNode(true);
+  for (const node of [copy, ...copy.querySelectorAll('*')]) for (const a of [...node.attributes]) if (a.name.startsWith('data-') || a.name === 'id') node.removeAttribute(a.name);
+  copy.classList.add('ghost-row');
+  copy.inert = true; copy.setAttribute('aria-hidden', 'true');
+  Object.assign(copy.style, {left: box.left + 'px', top: box.top + 'px', width: box.width + 'px'});
+  document.body.append(copy);
+  setTimeout(() => copy.remove(), 220);
+}
+function decorate(before, same) {
+  const main = $('#main'), target = popTarget;
+  popTarget = '';
+  if (reduceMotion.matches) return;
+  main.classList.toggle('screen-in', !same);
+  main.querySelectorAll('.bar i').forEach((el, i) => {
+    const from = same ? before.bars[i] : 'scaleX(0)';
+    if (from === el.style.transform) return;
+    el.style.setProperty('--from', (from ?? 'scaleX(0)').slice(7, -1));
+    el.classList.add('fill');
+  });
+  if (target) main.querySelectorAll(target).forEach(el => el.classList.add('pop'));
+  if (!same) return;
+  const now = new Set([...main.querySelectorAll('.tcard')].map(el => el.dataset.tid));
+  const added = [...now].filter(id => !before.rows.has(id)), removed = [...before.rows.keys()].filter(id => !now.has(id));
+  if (added.length <= 8) added.forEach(id => main.querySelector(`.tcard[data-tid="${CSS.escape(id)}"]`).classList.add('enter'));
+  if (removed.length <= 8) removed.forEach(id => ghost(before.rows.get(id)));
+}
 function render() {
   if (!canSave) return;
   applyChrome();
   $('#backbtn').hidden = !route.view;
   $('#backbtn').innerHTML = icon('back');
+  const same = screenKey() === lastScreen, before = same ? snapshot() : null;
+  lastScreen = screenKey();
   $('#main').innerHTML = views[route.view || route.tab]();
   $('#nav').innerHTML = TABS.map(([id,label]) => `<button data-tab="${id}" ${id===route.tab?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('');
   document.body.classList.toggle('detail', route.view === 'task');
@@ -888,6 +965,7 @@ function render() {
   $('#fab').hidden = !fab;
   $('#fab').innerHTML = icon('add');
   document.body.classList.toggle('has-fab', fab);
+  decorate(before, same);
 }
 
 /* ================= forms ================= */
@@ -1407,7 +1485,7 @@ const actions = {
   goToday: () => { ui.day = today(); ui.month = ui.day.slice(0,7); render(); },
 
   openTask: el => go({tab:route.tab, view:'task', id:el.dataset.id}),
-  wip: el => { const t = byId('tasks', el); setStatus(t, t.wip ? 'todo' : 'wip'); commit(); },
+  wip: el => { const t = byId('tasks', el); setStatus(t, t.wip ? 'todo' : 'wip'); popTarget = `.tcard[data-tid="${CSS.escape(t.id)}"] .wipbtn, .tcard[data-tid="${CSS.escape(t.id)}"] .tag.wip`; commit(); },
   done: el => { const t = byId('tasks', el); setStatus(t, t.done ? 'todo' : 'done'); commit(); },
   delete: el => requestDelete(['task|' + el.dataset.id]),
   addTask: el => taskForm(null, el.dataset.date, el.dataset.project),
@@ -1528,6 +1606,7 @@ document.addEventListener('change', ev => {
   else if (d.habit) toggleHabit(data.habits.find(h => h.id === d.habit), d.date);
   else if (d.field === 'theme') data.theme = el.value;
   else return;
+  if (el.type === 'checkbox') popTarget = [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
   commit();
 });
 /* Text fields save on every keystroke, without redrawing (keeps the keyboard open). */
