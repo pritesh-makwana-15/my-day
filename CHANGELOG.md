@@ -12,3 +12,4 @@
 - v1.9.0 (2026-12-27): Task cards show the project dot and name; calendar dots per project (3, then +) with a legend that filters by project.
 - v1.10.0 (2026-12-27): Date and Time boxes of equal size with × inside; priority as four buttons; task cards bordered by priority.
 - v2.0.0 (2026-12-27): General to-do app. No special Exams project; subjects, units, exams and routine become tabs, items, subtasks and tasks. "Show countdown" on any task. Only allowed Gmails can sync (needs a new Apps Script version). Fixes: delete button on countdown, item links lost on edit, tasks ending at midnight, import of done tasks, safety copies on sign out.
+- v2.1.0 (2026-12-27): 30 more project icons (41 in all) in groups with search; the project's icon now shows on task cards, calendar legend, Progress and task details.

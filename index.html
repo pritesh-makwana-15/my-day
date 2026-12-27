@@ -132,6 +132,10 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .legend button{min-height:34px;padding:2px 10px;font-size:.85rem;background:transparent}
 .legend button[aria-pressed=true]{border-color:var(--accent);background:var(--soft)}
 .cal .on,.cal button.on{background:var(--ok);border-color:var(--ok);color:var(--card)}
+.iconpick{max-height:min(240px,34vh);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;padding:6px;margin-top:6px}
+.iconpick [data-group]+[data-group]{margin-top:8px}
+.iconpick [hidden]{display:none}
+.ic.picon{width:14px;height:14px;vertical-align:-2px;color:color-mix(in srgb,var(--pc) 75%,var(--text))}
 .swatches{display:flex;flex-wrap:wrap;gap:6px}
 .swatches label{margin:0;position:relative}
 .swatches input{position:absolute;opacity:0;width:1px;height:1px}
@@ -375,10 +379,48 @@ const PATHS = {
   fitness: '<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>',
   money: '<circle cx="12" cy="12" r="9"/><path d="M9 8h6M9 11h6M10 8c5 0 5 6 0 6l4 4"/>',
   personal: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-9 15-9 16 0"/>',
+  food: '<path d="M6 3v6a2 2 0 0 0 4 0V3M8 3v18M18 21V3c-3 1-4 4-4 8h4"/>',
+  water: '<path d="M12 3c3.500 4.500 6 8 6 11a6 6 0 0 1-12 0c0-3 2.500-6.500 6-11z"/>',
+  sleep: '<path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>',
+  running: '<circle cx="15" cy="4.500" r="1.800"/><path d="M7 10l4-3 4 2-3 5 4 3-2 4M12 14l-3 2H4M15 9l2 3h3"/>',
+  yoga: '<circle cx="12" cy="5" r="2"/><path d="M12 8v7M5 12l7-3 7 3M4 20c4-1 5-3 8-5 3 2 4 4 8 5zM4 20h16"/>',
+  medicine: '<path d="M10.500 3.700a5 5 0 0 0-7 7l9.800 9.800a5 5 0 0 0 7-7zM8.500 15.500l7-7"/>',
+  heart: '<path d="M12 20S3 14.500 3 8.500C3 5.500 5 4 7.500 4c2 0 3.500 1 4.500 2.800C13 5 14.500 4 16.500 4 19 4 21 5.500 21 8.500 21 14.500 12 20 12 20z"/>',
+  shopping: '<path d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4"/>',
+  cart: '<path d="M3 4h2l2.500 11h11L21 7H6"/><circle cx="9" cy="19.500" r="1.500"/><circle cx="17" cy="19.500" r="1.500"/>',
+  wallet: '<path d="M19 7V5H5a2 2 0 0 0 0 4h15v11H5a2 2 0 0 1-2-2V7"/><path d="M16 14.500h.01"/>',
+  chart: '<path d="M4 4v16h16M7 15l4-5 3 3 5-6"/>',
+  car: '<path d="M3 17v-5l2-5h14l2 5v5zM3 12h18M6 17v2M18 17v2M7 14.500h.01M17 14.500h.01"/>',
+  bike: '<circle cx="5.500" cy="17" r="3.500"/><circle cx="18.500" cy="17" r="3.500"/><path d="M5.500 17L9 10h7l2.500 7M9 10l3.500 7L16 10M8 7h3M16 10l-1-4h3"/>',
+  bus: '<rect x="4" y="3" width="16" height="15" rx="2"/><path d="M4 11h16M8 18v3M16 18v3M8 14.500h.01M16 14.500h.01"/>',
+  plane: '<path d="M10.500 9V4.500a1.500 1.500 0 0 1 3 0V9l8 5v2l-8-2.500V18l2.500 2v1.500L12 20.500l-4 1V20l2.500-2v-4.500L2.500 16v-2z"/>',
+  phone: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 18h2"/>',
+  laptop: '<path d="M5 17V5h14v12M2 20h20l-2-3H4z"/>',
+  camera: '<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.500" r="3.500"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>',
+  game: '<path d="M7 8h10a5 5 0 0 1 5 5v2a3 3 0 0 1-5.500 1.500L15 15H9l-1.500 1.500A3 3 0 0 1 2 15v-2a5 5 0 0 1 5-5zM7 11v3M5.500 12.500h3M16 12h.01M18.500 13h.01"/>',
+  movie: '<path d="M4 10h16v10H4zM4 10L3 6l16-3 1 4zM8 5l3 3.500M13.500 4l3 3.500"/>',
+  pen: '<path d="M12 19l7-7 3 3-7 7zM18 13l-1.500-7.500L2 2l3.500 14.500L13 18zM2 2l7.500 7.500"/><circle cx="11" cy="11" r="2"/>',
+  graduation: '<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  gift: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C9 7 7 6 7 4.500S10 2 12 7c2-5 5-4 5-2.500S15 7 12 7z"/>',
+  tree: '<path d="M12 3l6 8h-3l5 6H4l5-6H6zM12 17v4"/>',
+  pet: '<circle cx="6" cy="10" r="2"/><circle cx="9.500" cy="5.500" r="2"/><circle cx="14.500" cy="5.500" r="2"/><circle cx="18" cy="10" r="2"/><path d="M12 11c3 0 6 4 6 7s-3 2-6 2-6 1-6-2 3-7 6-7z"/>',
+  family: '<circle cx="7" cy="6" r="2.500"/><circle cx="17" cy="6" r="2.500"/><circle cx="12" cy="13" r="2"/><path d="M2 21v-5c0-4 5-5 7-3M22 21v-5c0-4-5-5-7-3M9 21v-1c0-4 6-4 6 0v1"/>',
   travel: '<path d="M21 4L3 11l6 3 3 6zM9 14l12-10"/>',
   star: '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2-5.500-3-5.500 3 1-6.200L3 9.700l6.200-.900z"/>'
 };
-const PROJECT_ICONS = ['projects','exams','book','code','job','fitness','money','personal','travel','today','star'];
+/* "icon:extra search words" */
+const ICON_GROUPS = [
+  ['Study', 'book,code,graduation,pen,exams:hourglass exam,laptop'],
+  ['Health', 'food,water,sleep,running,yoga,medicine,heart,fitness:gym dumbbell'],
+  ['Money', 'money:rupee,wallet,chart,shopping:bag,cart'],
+  ['Travel', 'travel:paper send,car,bike,bus,plane:flight'],
+  ['Home', 'today:home house,family,pet:dog cat paw,tree:plant garden,phone:mobile call'],
+  ['Fun', 'music,game,movie:film,camera:photo,gift:present birthday,star'],
+  ['Other', 'projects:folder,job:work office,personal:person me,calendar:date,clock:time,bell:reminder']
+].map(([group, list]) => [group, list.split(',').map(x => x.split(':'))]);
+const PROJECT_ICONS = ICON_GROUPS.flatMap(([, list]) => list.map(([key]) => key));
 const COLORS = ['#4f46e5','#1d4ed8','#0f766e','#15803d','#b45309','#c02626','#be185d','#7c3aed'];
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
 const TABS = [['today','Today'],['calendar','Calendar'],['projects','Projects'],['progress','Progress'],['more','More']];
@@ -397,6 +439,7 @@ const daysUntil = s => Math.round((parseDate(s) - parseDate(today())) / 864e5);
 const plural = (n, w) => `${n} ${w}${n===1?'':'s'}`;
 const btn = (act, ic, text, attrs='', cls='ghost') => `<button class="${cls}" data-act="${act}" ${attrs}>${ic ? icon(ic) : ''}${text}</button>`;
 const idAttr = id => `data-id="${esc(id)}"`;
+const projectMark = p => p ? `<svg class="ic picon" style="--pc:${p.color}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[p.icon]}</svg>` : '<i class="pdot" style="--pc:var(--muted)"></i>';
 const bar = (p, color) => `<div class="bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"><i style="transform:scaleX(${p.pct/100})${color ? ';background:'+color : ''}"></i></div>`;
 const ratio = (done, total) => ({done, total, pct: total ? Math.round(done*100/total) : 0});
 
@@ -832,7 +875,7 @@ function report(only) {
   }
   const rows = groups.map(g => {
     const q = ratio(g.tasks.filter(t => t.done).length, g.tasks.length);
-    const body = `<span class="prow"><span class="grow"><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, g.id ? g.color : '')}`;
+    const body = `<span class="prow"><span class="grow">${projectMark(project(g.id))} ${esc(g.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, g.id ? g.color : '')}`;
     return g.id ? `<button type="button" class="pbar" data-act="projectReport" ${idAttr(g.id)}>${body}</button>` : `<div class="pbar">${body}</div>`;
   }).join('');
   const words = [list.length ? `You completed <b>${done} of ${plural(list.length,'task')}</b> ${when}.` : `No tasks ${when}.`,
@@ -944,7 +987,7 @@ function taskHTML(t, o={}) {
   const meta = [o.pending && t.date ? shortDay(lastDay(t)) : '', timeText(t), up ? 'in ' + taskTitle(up) : '', left && !left.over ? 'countdown: ' + left.text : ''].filter(Boolean).join(' · ');
   /* which project it belongs to, except inside that project */
   const owner = o.hideProject ? null : project(t.projectId);
-  const who = o.hideProject ? '' : `<i class="pdot" style="--pc:${owner?.color ?? 'var(--muted)'}"></i>${owner ? `<span class="pname" style="--pc:${owner.color}">${esc(owner.name)}</span>` : ''}`;
+  const who = o.hideProject ? '' : `${projectMark(owner)}${owner ? `<span class="pname" style="--pc:${owner.color}">${esc(owner.name)}</span>` : ''}`;
   const line = who || meta ? `<div class="muted cardtime tmeta">${who}${meta ? `<span class="mtext">${owner ? '· ' : ''}${esc(meta)}</span>` : ''}</div>` : '';
   return `<div ${t.priority ? `title="${{low:'Low', med:'Medium', high:'High'}[t.priority]} priority"` : ''} class="task tcard ${t.priority ? 'prio-' + t.priority : ''} ${t.done?'done':''} ${t.wip?'wip':''}" data-tid="${esc(t.id)}">
     <div class="trow"><input type="checkbox" data-check="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(taskTitle(t))}">
@@ -1040,7 +1083,7 @@ const views = {
     const inMonth = new Set(liveTasks().filter(t => t.date && t.date <= last && lastDay(t) >= first).map(t => project(t.projectId)?.id ?? ''));
     if (only !== null) inMonth.add(only);
     const legend = [...data.projects.map(p => [p.id, p.name, p.color]), ['', 'No project', 'var(--muted)']].filter(([id]) => inMonth.has(id))
-      .map(([id,name,color]) => `<button type="button" data-act="calProject" ${idAttr(id)} aria-pressed="${only === id}"><i class="pdot" style="--pc:${color}"></i><span class="pname" style="--pc:${color}">${esc(name)}</span></button>`).join('');
+      .map(([id,name,color]) => `<button type="button" data-act="calProject" ${idAttr(id)} aria-pressed="${only === id}">${projectMark(project(id))}<span class="pname" style="--pc:${color}">${esc(name)}</span></button>`).join('');
     h += `</div>${legend ? `<div class="legend">${legend}</div>` : ''}${btn('goToday','today','Go to today','','wide')}</div>`;
     const list = tasksOn(ui.day).filter(wanted);
     return h + `<h2>${fmtDate(ui.day)}</h2><div class="card">${quickAdd(ui.day,'')}${list.length > 1 ? reorderButton() : ''}${
@@ -1059,7 +1102,7 @@ const views = {
       ['Countdown', t.countdown ? (t.date && !t.done ? countStatus(t).text : 'On') : 'Off']];
     const big = (act, ic, label, extra='') => `<button type="button" data-act="${act}" ${idAttr(t.id)} ${extra}>${icon(ic)}${label}</button>`;
     return `<h2>Task details</h2><div class="card"><div class="title" style="font-size:1.25rem">${esc(taskTitle(t))} ${status === 'wip' ? '<span class="tag wip">WIP</span>' : ''}</div>
-      <dl class="facts">${facts.map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
+      <dl class="facts">${facts.map(([k,v]) => `<dt>${k}</dt><dd>${k === 'Project' && project(t.projectId) ? projectMark(project(t.projectId)) + ' ' : ''}${esc(v)}</dd>`).join('')}</dl></div>
       <h2>Notes</h2><div class="card pre">${t.note ? esc(t.note) : empty('No notes.')}</div>
       <h2>Subtasks</h2><div class="card">${t.subtasks.map(x => `<div class="subrow"><label class="sub ${x.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.text)}</span></label>${del('subtask', t.id, x.id)}</div>`).join('') || empty('No subtasks.')}</div>
       <div class="taskbar">${big('wip','play','WIP',`data-v="wip" aria-pressed="${status==='wip'}"`)}${big('done','check','Done',`data-v="done" aria-pressed="${status==='done'}"`)}
@@ -1095,7 +1138,7 @@ const views = {
   report() {
     const p = project(route.id);
     if (!p) return empty('This project no longer exists.');
-    return `<div class="row">${btn('goBack','back','Back','','')}<b class="grow">${esc(p.name)}</b>${btn('showProject','projects','Open project',idAttr(p.id),'primary')}</div><h2></h2>` + report(p);
+    return `<div class="row">${btn('goBack','back','Back','','')}<b class="grow">${projectMark(p)} ${esc(p.name)}</b>${btn('showProject','projects','Open project',idAttr(p.id),'primary')}</div><h2></h2>` + report(p);
   },
 
   progress() {
@@ -1452,7 +1495,10 @@ function projectForm(p, after, dlg) {
     <button type="button" class="del" data-tabdrop aria-label="Remove tab">${icon('delete')}</button></div>`;
   const form = openForm(p ? 'Edit project' : 'New project', `
     ${field('Name','name',x.name,'text','autocomplete="off" placeholder="College, Coding, Fitness …"')}
-    <label>Icon</label>${radios('icon', PROJECT_ICONS, x.icon, v => `>${icon(v)}`)}
+    <label for="m_iconfind">Icon</label><input type="search" id="m_iconfind" placeholder="Search icons" autocomplete="off" enterkeyhint="search">
+    <div class="iconpick" role="group" aria-label="Icons">${ICON_GROUPS.map(([group, list]) => `<div data-group="${group}"><div class="muted">${group}</div><div class="swatches">${list.map(([key, words='']) =>
+      `<label data-find="${key} ${words} ${group.toLowerCase()}" title="${key === 'today' ? 'home' : key}"><input type="radio" name="icon" value="${key}" ${key === x.icon ? 'checked' : ''} aria-label="${key === 'today' ? 'home' : key}"><span>${icon(key)}</span></label>`).join('')}</div></div>`).join('')}
+      <div class="muted" data-noicon hidden>No icon found.</div></div>
     <label>Color</label>${radios('color', COLORS, x.color, v => `style="background:${v}">`)}
     ${field('Target date (optional)','target',x.target,'date')}
     <label>Tabs (optional)</label>
@@ -1478,6 +1524,18 @@ function projectForm(p, after, dlg) {
     if (gone.length) showUndo(gone);
   }, 'Save', dlg);
   const rows = form.querySelector('[data-tabrows]'), input = form.elements.newtab;
+  const find = form.querySelector('#m_iconfind'), picker = form.querySelector('.iconpick');
+  find.oninput = () => {
+    const q = find.value.trim().toLowerCase();
+    for (const label of picker.querySelectorAll('[data-find]')) label.hidden = !label.dataset.find.includes(q);
+    for (const group of picker.querySelectorAll('[data-group]')) group.hidden = !group.querySelector('[data-find]:not([hidden])');
+    picker.querySelector('[data-noicon]').hidden = !!picker.querySelector('[data-find]:not([hidden])');
+    picker.scrollTop = 0;
+  };
+  find.onkeydown = ev => { if (ev.key === 'Enter') ev.preventDefault(); };   // search, do not save
+  /* open where the current icon is */
+  const chosen = picker.querySelector('input:checked')?.parentElement;
+  if (chosen) picker.scrollTop = chosen.getBoundingClientRect().top - picker.getBoundingClientRect().top - 40;
   const addTab = () => {
     if (!input.value.trim()) return input.focus();
     rows.insertAdjacentHTML('beforeend', tabRow({id:uid(), name:input.value.trim()}));

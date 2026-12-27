@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: **v2.0.0**, a general to-do app. No project is special.
+Status: **v2.1.0**, a general to-do app. No project is special.
 
 ## 1. Screens
 
@@ -9,7 +9,7 @@ Status: **v2.0.0**, a general to-do app. No project is special.
 | Today | Greeting, All / To Do / WIP / Done filter, Work in Progress, backup reminder, Countdown, today's tasks with quick add, habits, pending from earlier, pinned notes |
 | Calendar | Month view with project dots (red dot = countdown), legend filter, tasks of the chosen day, reorder, Someday list |
 | Task details | Project, date, time, slot, priority, status, repeat, tab, item, countdown, notes, subtasks |
-| Projects | Cards, new, archived |
+| Projects | Cards, new, archived; 41 icons in groups with search |
 | Project | Tasks tab plus your own tabs; edit, archive, target date |
 | Progress | Report with period filter and charts; per project: Project → Tab → Task → Subtask |
 | More | Habits, Notes, Settings and backup, Trash |
