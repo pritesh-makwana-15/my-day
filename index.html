@@ -90,15 +90,29 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .swatches span{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);color:var(--text)}
 .swatches input:checked+span{outline:3px solid var(--text);outline-offset:-3px}
 .banner{border-color:var(--warn)}
-.treerow{display:block;width:100%;border:0;background:none;padding:6px 0;text-align:left;border-radius:8px}
-.treerow .treehead{display:flex;align-items:center;gap:8px}
-.treerow .grow{min-width:0;overflow-wrap:anywhere}
-.treerow .muted{white-space:nowrap;font-size:.8rem}
-.treerow .ic{width:16px;height:16px;flex:none;transition:transform .15s}
-.treerow[aria-expanded=true] .ic{transform:rotate(90deg)}
-.treerow .bar{margin:6px 0 0;height:7px}
-.preview{max-height:45vh;overflow:auto}
-.treekids{border-left:2px solid var(--line);margin-left:7px;padding-left:10px}
+.period .seg{margin-top:0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.stats .card{margin:0;padding:10px 4px;text-align:center}
+.report{margin-top:8px}
+.report p{margin:4px 0;overflow-wrap:anywhere}
+.donut{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center}
+.donut svg{width:130px;height:130px;flex:none}
+.dnum{font-size:8px;font-weight:700;fill:var(--text)}
+.dlab{font-size:3.6px;fill:var(--muted)}
+.donut ul{list-style:none;margin:0;padding:0;flex:1;min-width:140px}
+.donut li{display:flex;align-items:center;gap:8px;padding:4px 0}
+.donut li i{width:12px;height:12px;border-radius:3px;flex:none}
+.days{display:flex;align-items:flex-end;gap:6px}
+.days.many{gap:1px}
+.day1{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+.day1 b{font-size:.75rem;line-height:1;min-height:.75rem}
+.many .day1 b{font-size:.6rem}
+.day1 i{display:block;width:100%;max-width:28px;min-height:2px;background:var(--accent);border-radius:3px 3px 0 0}
+.day1 span{font-size:.65rem;color:var(--muted);white-space:nowrap;min-height:1rem;width:100%;display:flex;justify-content:center}
+.pbar{display:block;width:100%;border:0;background:none;padding:6px 0;text-align:left}
+.prow{display:flex;gap:8px;align-items:center}
+.prow .grow{min-width:0;overflow-wrap:anywhere}
+.prow .muted{white-space:nowrap;font-size:.85rem}
 #syncbar{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .25s ease,opacity .25s ease,visibility .25s}
 #syncbar>div{overflow:hidden;min-height:0}
 #syncbar.show{grid-template-rows:1fr;opacity:1;visibility:visible}
@@ -346,6 +360,7 @@ const clean = {
     if (isTime(str(t.from))) out.from = t.from;
     if (isTime(str(t.to))) out.to = t.to;
     if (t.wip === true && !out.done) out.wip = true;
+    if (out.done && isDate(t.doneAt)) out.doneAt = t.doneAt;
     if (str(t.nextId)) out.nextId = t.nextId;
     if (Number.isInteger(t.anchor)) out.anchor = t.anchor;
     return out;
@@ -529,7 +544,7 @@ async function start() {
   }
   canSave = true;
   const kept = keptScreen();
-  if (kept) { route = kept.route; Object.assign(ui, kept.ui, {reorder:false}); kept.open.forEach(k => openNodes.add(k)); }
+  if (kept) { route = kept.route; Object.assign(ui, kept.ui, {reorder:false}); }
   history.replaceState(route, '');
   render();
   if (kept) { restoreDrafts(kept.drafts); scrollTo(0, kept.y); }
@@ -647,33 +662,65 @@ function countedTasks() {
   list.forEach(take);
   return out;
 }
-/* 0 to 1: a ticked task is complete, otherwise its share of ticked subtasks */
-const taskShare = t => t.done ? 1 : t.subtasks.length ? t.subtasks.filter(s => s.done).length / t.subtasks.length : 0;
-const openNodes = new Set();   // which rows are open; all closed when the app starts
-function treeRow(key, name, done, total, pct, dot='') {
-  const open = openNodes.has(key);
-  return `<button type="button" class="treerow" data-act="toggleNode" data-v="${esc(key)}" aria-expanded="${open}">
-    <span class="treehead">${icon('next')}<span class="grow">${dot}${esc(name)}</span><span class="muted">${done} / ${total} · ${pct}%</span></span>${bar({pct})}</button>`;
+
+/* ================= progress report ================= */
+const PERIODS = [['1','Today'],['7','7 days'],['30','30 days'],['all','All']];
+/* In a period: tasks planned on those days, or finished on one of them. "All" counts a repeating task once. */
+function periodTasks(period) {
+  if (period === 'all') return countedTasks();
+  const to = today(), from = addDays(to, 1 - period);
+  return liveTasks().filter(t => t.type !== 'rest' && ((t.date && t.date <= to && lastDay(t) >= from) || (t.doneAt && t.doneAt >= from)));
 }
-function progressTree(list) {
+function donut(parts, total) {
+  let at = 0;
+  const ring = parts.filter(p => p.n).map(p => {
+    const len = p.n * 100 / total, c = `<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${p.color}" stroke-width="6" stroke-dasharray="${len} ${100-len}" stroke-dashoffset="${25-at}"/>`;
+    at += len;
+    return c;
+  }).join('');
+  return `<div class="donut"><svg viewBox="0 0 42 42" role="img" aria-label="${parts.map(p => p.label + ' ' + p.n).join(', ')}">
+      <circle r="15.9155" cx="21" cy="21" fill="none" stroke="var(--soft)" stroke-width="6"/>${ring}
+      <text x="21" y="21" text-anchor="middle" class="dnum">${total}</text><text x="21" y="26" text-anchor="middle" class="dlab">tasks</text></svg>
+    <ul>${parts.map(p => `<li><i style="background:${p.color}"></i><span class="grow">${p.label}</span><b>${p.n}</b><span class="muted">${total ? Math.round(p.n*100/total) : 0}%</span></li>`).join('')}</ul></div>`;
+}
+function dayChart(days, counts) {
+  const max = Math.max(1, ...counts), many = days.length > 10;
+  return `<div class="days ${many ? 'many' : ''}">${days.map((d,i) => {
+    const label = many ? ((days.length - 1 - i) % 7 ? '' : parseDate(d).getDate()) : parseDate(d).toLocaleDateString('en-GB', {weekday:'short'});
+    return `<div class="day1" title="${fmtDate(d)}: ${counts[i]}"><b>${counts[i] || ''}</b><i style="height:${counts[i] * 80 / max}px"></i><span>${label}</span></div>`;
+  }).join('')}</div>`;
+}
+function report() {
+  const period = ui.period, list = periodTasks(period), now = today();
+  const done = list.filter(t => t.done).length, wip = list.filter(t => !t.done && t.wip).length, todo = list.length - done - wip;
+  const span = period === 'all' ? 30 : +period;
+  const days = Array.from({length:span}, (_,i) => addDays(now, i + 1 - span));
+  const finished = liveTasks().filter(t => t.type !== 'rest' && t.done && t.doneAt);
+  const counts = days.map(d => finished.filter(t => t.doneAt === d).length);
+  const undated = list.filter(t => t.done && !t.doneAt).length;
+  const overdue = liveTasks().filter(t => t.type !== 'rest' && !t.done && t.date && lastDay(t) < now);
+  const when = {'1':'today', '7':'in the last 7 days', '30':'in the last 30 days', all:'so far'}[period];
+  const top = Math.max(...counts), best = days[counts.lastIndexOf(top)];
+  const words = [list.length ? `You completed <b>${done} of ${plural(list.length,'task')}</b> ${when}.` : `No tasks ${when}.`,
+    overdue.length ? `<b>${plural(overdue.length,'task')}</b> ${overdue.length === 1 ? 'is' : 'are'} overdue: ${overdue.slice(0,3).map(t => esc(taskTitle(t))).join(', ')}${overdue.length > 3 ? ' and more' : ''}.` : 'Nothing is overdue.',
+    top > 0 ? `Your best day was <b>${fmtDate(best)}</b> with ${plural(top,'task')} finished.` : ''];
+  const card = (label, n) => `<div class="card stat"><div class="big">${n}</div><div class="muted">${label}</div></div>`;
   const groups = data.projects.filter(p => !p.archived).map(p => ({id:p.id, name:p.name, color:p.color, tasks:list.filter(t => t.projectId === p.id)}));
   const loose = list.filter(t => !project(t.projectId));
-  if (loose.length) groups.push({id:'none', name:'No project', color:'var(--muted)', tasks:loose});
-  return groups.map(g => {
-    const pct = g.tasks.length ? Math.round(g.tasks.reduce((n,t) => n + taskShare(t), 0) * 100 / g.tasks.length) : 0;
-    let h = treeRow('p:'+g.id, g.name, g.tasks.filter(t => t.done).length, g.tasks.length, pct, `<span class="dot" style="background:${g.color}"></span>`);
-    if (openNodes.has('p:'+g.id)) {
-      const tasks = [...g.tasks].sort((a,b) => (a.done - b.done) || (a.date||'9999').localeCompare(b.date||'9999'));
-      h += `<div class="treekids">${tasks.map(t => {
-        const subs = t.subtasks, done = subs.length ? subs.filter(s => s.done).length : +t.done, total = subs.length || 1;
-        let row = treeRow('t:'+t.id, taskTitle(t) + (t.date ? ' · ' + shortDay(t.date) : ''), done, total, Math.round(taskShare(t)*100));
-        if (openNodes.has('t:'+t.id)) row += `<div class="treekids">${subs.map(s => `<div class="subrow"><label class="sub ${s.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(s.id)}" ${s.done?'checked':''}><span>${esc(s.text)}</span></label></div>`).join('') || empty('No subtasks.')}
-          ${btn('openTask','next','Task details',idAttr(t.id))}</div>`;
-        return row;
-      }).join('') || empty('No tasks.')}</div>`;
-    }
-    return `<div class="card tree">${h}</div>`;
-  }).join('') || empty('No active projects.');
+  if (loose.length) groups.push({id:'', name:'No project', color:'var(--muted)', tasks:loose});
+  const rows = groups.filter(g => g.tasks.length).map(g => {
+    const q = ratio(g.tasks.filter(t => t.done).length, g.tasks.length);
+    const body = `<span class="prow"><span class="grow"><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</span><span class="muted">${q.done} / ${q.total} · ${q.pct}%</span></span>${bar(q, g.id ? g.color : '')}`;
+    return g.id ? `<button type="button" class="pbar" data-act="showProject" ${idAttr(g.id)}>${body}</button>` : `<div class="pbar">${body}</div>`;
+  }).join('');
+  let h = `<div class="period">${seg('period', period, PERIODS)}</div>`;
+  if (!data.tasks.length) return h + `<div class="card">${empty('No tasks yet. Add your first task with the + button, and your report appears here.')}</div>`;
+  h += `<div class="stats">${card('Total', list.length)}${card('Done', done)}${card('WIP', wip)}${card('Pending', todo)}</div>
+    <div class="card report">${words.filter(Boolean).map(w => `<p>${w}</p>`).join('')}</div>
+    <h2>Status</h2><div class="card">${list.length ? donut([{label:'Done', n:done, color:'var(--ok)'}, {label:'WIP', n:wip, color:'var(--warn)'}, {label:'To Do', n:todo, color:'var(--accent)'}], list.length) : empty('Nothing to show for this period.')}</div>
+    <h2>Completed per day${period === 'all' ? ' (last 30 days)' : ''}</h2><div class="card">${top > 0 ? dayChart(days, counts) : empty('No completion dates here yet. They are recorded from now on, when you tick a task.')}${undated ? `<div class="muted">${plural(undated,'finished task')} without a completion date ${undated === 1 ? 'is' : 'are'} not in this chart.</div>` : ''}</div>
+    <h2>Projects</h2><div class="card">${rows || empty('No project tasks in this period.')}</div>`;
+  return h;
 }
 
 /* ================= ordering and repeating ================= */
@@ -704,6 +751,8 @@ function stepDate(date, repeat, anchor) {
 }
 /* Ticking a repeating task creates the next one; unticking removes it again if untouched. */
 function setDone(t, done) {
+  if (done && !t.done) t.doneAt = today();
+  if (!done) delete t.doneAt;
   t.done = done;
   if (done) delete t.wip;
   if (done && t.repeat && t.date && !t.nextId) {
@@ -712,7 +761,7 @@ function setDone(t, done) {
     while (date < today()) date = stepDate(date, t.repeat, anchor);
     const next = {...t, id:uid(), date, anchor, done:false, subtasks: t.subtasks.map(s => ({...s, id:uid(), done:false}))};
     moveEnd(next, t);
-    delete next.nextId; delete next.wip;
+    delete next.nextId; delete next.wip; delete next.doneAt;
     t.nextId = next.id;
     place(next);
   } else if (!done && t.nextId) {
@@ -850,7 +899,7 @@ const examViews = {
 };
 
 /* ================= screens ================= */
-const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', search:''};
+const ui = {reorder:false, status:'all', calMode:'month', day:today(), month:today().slice(0,7), examTab:'timetable', search:'', period:'7'};
 const views = {
   today() {
     const d = today(), list = tasksOn(d), exams = examsOn(d);
@@ -943,11 +992,7 @@ const views = {
   },
 
   progress() {
-    const live = data.projects.filter(p => !p.archived);
-    const list = countedTasks();
-    const all = ratio(list.filter(t => t.done).length, list.length);
-    let h = `<h2>All tasks</h2><div class="card"><div class="big">${all.pct}%</div><div class="muted">${all.done} of ${all.total} tasks done · ${list.filter(t => t.wip).length} in progress</div>${bar(all)}</div>
-      <h2>By project</h2>${progressTree(list)}`;
+    let h = report();
     if (data.habits.length) h += `<h2>Habits</h2><div class="card">${data.habits.map(x => `<div class="task"><b class="grow">${esc(x.name)}</b><span class="muted">${streakText(x)}</span>${del('habit', x.id)}</div>`).join('')}</div>`;
     return h;
   },
@@ -1036,7 +1081,7 @@ function restoreDrafts(list) {
 }
 function keepScreen() {
   if (!canSave) return;
-  try { sessionStorage.setItem(SCREEN, JSON.stringify({route, ui, open:[...openNodes], y:scrollY, drafts:drafts()})); } catch {}
+  try { sessionStorage.setItem(SCREEN, JSON.stringify({route, ui, y:scrollY, drafts:drafts()})); } catch {}
 }
 function keptScreen() {
   try {
@@ -1428,7 +1473,7 @@ function deleteTask(t, scope) {
     const next = {...t, id:uid(), date:stepDate(t.date, t.repeat, anchor), anchor, done:false, subtasks:t.subtasks.map(x => ({...x, id:uid(), done:false}))};
     spawned = next.id;
     moveEnd(next, t);
-    delete next.wip;
+    delete next.wip; delete next.doneAt;
     place(next);
     before.forEach(x => x.nextId = next.id);
   }
@@ -1724,10 +1769,10 @@ const byId = (list, el) => data[list].find(x => x.id === el.dataset.id);
 const actions = {
   open: el => go({tab:'more', view:el.dataset.v}),
   openProject: el => { ui.examTab = 'timetable'; go({tab: route.tab === 'today' ? 'projects' : route.tab, view:'project', id:el.dataset.id}); },
+  showProject: el => go({tab:'projects', view:'project', id:el.dataset.id}),
   seg: el => { ui[el.dataset.name] = el.dataset.v; render(); },
   month: el => { const [y,m] = ui.month.split('-').map(Number); ui.month = ymd(new Date(y, m-1 + +el.dataset.v, 1)).slice(0,7); ui.day = ui.month + '-01'; render(); },
   pickDay: el => { ui.day = el.dataset.v; render(); },
-  toggleNode: el => { const k = el.dataset.v; openNodes.has(k) ? openNodes.delete(k) : openNodes.add(k); render(); },
   goToday: () => { ui.day = today(); ui.month = ui.day.slice(0,7); render(); },
 
   openTask: el => go({tab:route.tab, view:'task', id:el.dataset.id}),

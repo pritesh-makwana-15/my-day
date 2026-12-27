@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.0.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.1.0).
 
 ## 1. Screens and features
 
@@ -38,14 +38,14 @@ How they are linked:
 - Subjects are not linked to a project by id. They belong to the Exams project by rule.
 - A subtask has only a name and a tick. It has no date and no WIP.
 
-## 3. The Progress page
+## 3. The Progress page (report)
 
-- **All tasks** summary, then **By project** as a tree: Project → Task → Subtask. Tap to open. All closed at the start. Then **Habits**.
-- Task %: ticked task = 100%. Otherwise ticked subtasks ÷ all subtasks. No subtasks = 0%.
-- Project %: the average of its tasks. "done / total" counts ticked tasks.
-- **Repeating task:** counted once, using its latest day up to today (or the first coming day if none has arrived).
-- Unfinished tasks come first. Tasks without a project are under **No project**. Rest tasks and archived projects are left out.
-- Subjects and units are in **Exams → Subjects**. The Today exam card still shows **units**.
+- Filter: Today, 7 days, 30 days, All.
+- Cards: Total, Done, WIP, Pending. Donut: Done, WIP, To Do. Bars: tasks finished per day (All shows the last 30 days).
+- Project bars: ticked tasks / all tasks. Tap to open the project.
+- Plain-word report: done count, overdue tasks, best day. Habit streaks stay.
+- A period includes tasks planned on those days or finished on them. "All" counts a repeating task once.
+- Completion dates are recorded from v1.1.0. Older finished tasks have none and are not in the bar chart.
 
 ## 4. Google Sheet sync
 
