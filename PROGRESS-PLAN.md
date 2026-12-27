@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.3.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.4.0).
 
 ## 1. Screens and features
 
@@ -93,7 +93,10 @@ A new browser starts empty, with only an empty Exams project. **Settings → Del
 
 Every project has its own items with optional sub-items. They are stored like subjects, with a projectId, so the Sheet and script did not change. Tap a project in Progress for its report. Import accepts items, exam dates and routine.
 
-## 10. Still to do
+## 10. 7-day login (v1.4.0)
 
-- 7-day login.
+Google sign-in once; the script then issues a random session for 7 days and keeps only its hash in Script Properties. Every request checks it. Deploy: paste apps-script/Code.gs, then Manage deployments → Edit → New version.
+
+## 11. Still to do
+
 - Android APK: after 6 January.

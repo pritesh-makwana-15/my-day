@@ -1,6 +1,7 @@
 /**
  * My Day sync - paste into the Google Sheet: Extensions > Apps Script.
  * There is no password or secret here. The Client ID is public.
+ * Google sign-in happens once; the app then gets a 7-day session from this script.
  */
 const CLIENT_ID = '870887006025-vrlifh3fi0tc4lae19pt9h80c9p3t3g9.apps.googleusercontent.com';
 const ALLOWED_EMAILS = []; // empty = any Google account (each sees only its own rows)
@@ -10,6 +11,7 @@ const HEADERS = ['user', 'collection', 'id', 'rev', 'deleted', 'json', 'savedAt'
 const COLLECTIONS = ['projects', 'subjects', 'tasks', 'exams', 'routine', 'habits', 'memos', 'settings'];
 const MAX_CELL = 45000;    // a Sheet cell holds 50,000 characters
 const MAX_CHANGES = 1000;  // per request
+const SESSION_DAYS = 7;
 
 function doGet() {
   return reply({ ok: true, app: 'my-day-sync' });
@@ -18,10 +20,21 @@ function doGet() {
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents);
-    const user = verify(req.idToken); // checked on EVERY request
     const lock = LockService.getScriptLock();
+    if (req.action === 'login') {
+      const who = verify(req.idToken); // the only place a Google token is accepted
+      lock.waitLock(20000);
+      try {
+        return reply(login(who));
+      } finally {
+        lock.releaseLock();
+      }
+    }
     lock.waitLock(20000);
     try {
+      const user = session(req.session); // checked on EVERY request
+      if (req.action === 'logout') return reply(logout(user, req.session, false));
+      if (req.action === 'logoutAll') return reply(logout(user, req.session, true));
       return reply(sync(user, req));
     } finally {
       lock.releaseLock();
@@ -45,6 +58,55 @@ function verify(token) {
   if (String(t.email_verified) !== 'true' || !t.sub) throw new Error('email not verified');
   if (ALLOWED_EMAILS.length && ALLOWED_EMAILS.indexOf(t.email) < 0) throw new Error('account not allowed');
   return 'u' + t.sub; // the user id comes from Google, never from the app
+}
+
+/*
+ * Sessions live in Script Properties: only this script (and its editors) can read them.
+ * Only a hash of each token is kept, with the user id and the expiry time.
+ */
+function hash(token) {
+  return 's_' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+}
+
+function login(user) {
+  const store = PropertiesService.getScriptProperties();
+  const all = store.getProperties();
+  Object.keys(all).forEach(function (k) { // tidy away expired sessions
+    if (k.indexOf('s_') === 0 && !(JSON.parse(all[k]).exp > Date.now())) store.deleteProperty(k);
+  });
+  const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); // random
+  const exp = Date.now() + SESSION_DAYS * 86400000;
+  store.setProperty(hash(token), JSON.stringify({ user: user, exp: exp }));
+  return { ok: true, session: token, exp: exp };
+}
+
+/** The user id of a valid session. The app never says who it is. */
+function session(token) {
+  if (typeof token !== 'string' || !token) throw new Error('login required');
+  const store = PropertiesService.getScriptProperties();
+  const key = hash(token);
+  const saved = store.getProperty(key);
+  if (!saved) throw new Error('login required');
+  const s = JSON.parse(saved);
+  if (!(s.exp > Date.now())) {
+    store.deleteProperty(key);
+    throw new Error('login expired');
+  }
+  return s.user;
+}
+
+/** Ends this session, or every session of this user. */
+function logout(user, token, everywhere) {
+  const store = PropertiesService.getScriptProperties();
+  if (!everywhere) {
+    store.deleteProperty(hash(token));
+  } else {
+    const all = store.getProperties();
+    Object.keys(all).forEach(function (k) {
+      if (k.indexOf('s_') === 0 && JSON.parse(all[k]).user === user) store.deleteProperty(k);
+    });
+  }
+  return { ok: true };
 }
 
 /** Creates the tab and headers itself. All columns are plain text. */

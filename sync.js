@@ -7,9 +7,9 @@ window.Sync = (() => {
   const BATCH = 400;
 
   /* state (IndexedDB key "sync"):
-     user {sub,email}, token, exp, linked, since, last,
+     user {sub,email}, session, exp, owned, linked, since, last,
      items {"collection|id": {j: content, u: updated, p: 1 if not sent, d: 1 if deleted}} */
-  let state = null, error = '', running = false, again = false, timer = 0, gsi = null, prompted = false;
+  let state = null, error = '', running = false, again = false, timer = 0, gsi = null;
   let announce = false, hideAt = 0, hideTimer = 0;   // the line under the header
 
   const readState = async () => (state = await get('sync') || null);
@@ -94,7 +94,8 @@ window.Sync = (() => {
     projects: [], subjects: [], tasks: [], exams: [], routine: [], habits: [], memos: []});
 
   /* ---------- Google sign-in ---------- */
-  const signedIn = () => !!(state && state.token && state.exp > Date.now() + 30000);
+  /* "token" (a Google token) is only used while the Sheet still runs the old script. */
+  const signedIn = () => !!(state && (state.session || state.token) && state.exp > Date.now() + 30000);
   const decode = token => {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part), c => c.charCodeAt(0))));
@@ -102,7 +103,7 @@ window.Sync = (() => {
   function loadGoogle() {
     gsi ??= new Promise((res, rej) => {
       const ready = () => {
-        google.accounts.id.initialize({client_id: CLIENT_ID, auto_select: true, callback: r => signIn(r.credential)});
+        google.accounts.id.initialize({client_id: CLIENT_ID, callback: r => signIn(r.credential)});
         res();
       };
       if (window.google?.accounts?.id) return ready();
@@ -129,8 +130,11 @@ window.Sync = (() => {
     try { who = decode(token); } catch { return toast('Sign in did not work'); }
     await locked(async () => {
       await readState();
-      if (state?.user && state.user.sub !== who.sub)
-        return toast('Sign out of ' + state.user.email + ' first');
+      if (state?.user && state.user.sub !== who.sub) {
+        /* Another account: the first one's data is put away before anything else happens. */
+        if (!await ask('Switch account?', 'This device has the data of ' + state.user.email + '.\nIt will be hidden and comes back when that account signs in again.', [['yes', 'Switch']])) return;
+        await hide(true);
+      }
       if (!state) {
         const stash = await get('stash-' + who.sub);
         if (stash) {                       // this person signed out here before
@@ -141,9 +145,15 @@ window.Sync = (() => {
           await removeKey('stash-' + who.sub);
         } else state = {user: {sub: who.sub, email: who.email}, linked: false, since: 0, items: {}};
       }
-      state.token = token;
-      state.exp = who.exp * 1000;
       error = '';
+      try {
+        const out = await call({action: 'login', idToken: token});
+        state.session = out.session || '';
+        state.token = out.session ? '' : token;       // old script: no sessions yet
+        state.exp = out.session ? out.exp : who.exp * 1000;
+      } catch (e) {
+        error = 'sign in: ' + (e?.message || 'unknown error');
+      }
       await writeState();
     });
     render();
@@ -155,15 +165,20 @@ window.Sync = (() => {
     await put('previous', previous);
   }
 
-  async function post(body) {
+  async function call(body) {
     const res = await fetch(URL_EXEC, {method: 'POST', signal: AbortSignal.timeout?.(45000), headers: {'Content-Type': 'text/plain;charset=utf-8'},
-      body: JSON.stringify({...body, idToken: state.token})});
+      body: JSON.stringify(body)});
     const out = await res.json();
-    if (!out.ok) {
-      if (/login/.test(out.error)) { state.token = ''; await writeState(); }
-      throw new Error(out.error);
-    }
+    if (!out.ok) throw new Error(out.error);
     return out;
+  }
+  async function post(body) {
+    try {
+      return await call({...body, ...(state.session ? {session: state.session} : {idToken: state.token})});
+    } catch (e) {
+      if (/login/.test(e?.message)) { state.session = state.token = ''; state.exp = 0; await writeState(); }
+      throw e;
+    }
   }
 
   /* Not while a form is open or someone is typing: replacing items then could lose the edit. */
@@ -263,7 +278,7 @@ window.Sync = (() => {
       if (mode === 'download') for (const x of Object.values(state.items)) delete x.p;
       await save();
     }
-    state.linked = true;
+    state.linked = state.owned = true;
     delete state.paused;
     state.since = cloud.rev;
     await writeState();
@@ -337,10 +352,7 @@ window.Sync = (() => {
         if (!await readState()) return;
         if (state.linked && diff()) await writeState();
         if (!navigator.onLine) return;
-        if (!signedIn()) {
-          if (!prompted) { prompted = true; loadGoogle().then(() => google.accounts.id.prompt()).catch(() => {}); }
-          return;
-        }
+        if (!signedIn()) return;                       // changes wait; the banner asks to sign in
         paint();
         if (!state.linked && !await link(byUser)) return;
         if (await exchange(byUser)) {
@@ -373,7 +385,7 @@ window.Sync = (() => {
     const last = state.last ? ' · last sync ' + new Date(state.last).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
     if (running && signedIn() && navigator.onLine) return ['', 'Syncing…' + last];
     if (error && !/login/.test(error)) return ['bad', 'Sync failed: ' + error + last];
-    if (!signedIn()) return ['warn', 'Waiting to sync: sign in again' + last];
+    if (!signedIn()) return ['warn', 'Please sign in again' + (waiting() ? ' (' + waiting() + ' waiting)' : '') + last];
     if (!state.linked) return ['warn', 'Waiting to sync: tap Sync now' + last];
     if (waiting() || !navigator.onLine) return ['warn', 'Waiting to sync' + (waiting() ? ' (' + waiting() + ')' : '') + last];
     return ['ok', 'Synced' + last];
@@ -395,7 +407,7 @@ window.Sync = (() => {
       const [kind, text] = status();
       if (running && announce && signedIn() && navigator.onLine) html = say('', 'Syncing…');
       else if (kind === 'bad') html = say(kind, text.split(' · last sync')[0], 'syncNow', 'Retry');
-      else if (!signedIn()) html = say('warn', navigator.onLine ? 'Sign in again to sync' : 'Waiting to sync: you are offline', navigator.onLine ? 'openSync' : '', 'Sign in');
+      else if (!signedIn()) html = say('warn', 'Please sign in again', 'openSync', 'Sign in');
       else if (!state.linked) html = say('warn', 'Waiting to sync', 'syncNow', 'Sync now');
       else if (!navigator.onLine) html = say('warn', 'Waiting to sync: you are offline');
       else if (Date.now() < hideAt) html = say('ok', 'Synced');
@@ -410,32 +422,47 @@ window.Sync = (() => {
       <p data-syncline role="status">${line()}</p>
       ${state ? `<p class="muted">${esc(state.user.email)}</p>` : '<p class="muted">Optional. The app works without it.</p>'}
       ${need ? '<div id="gsibtn"></div>' : btn('syncNow', 'reset', error ? 'Retry' : 'Sync now', '', 'primary wide')}
-      ${state ? btn('signOut', 'export', 'Sign out', '', 'wide') : ''}</div>`;
+      ${state?.session && !need ? '<p class="muted">Signed in until ' + new Date(state.exp).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) + '</p>' : ''}
+      ${state ? btn('signOut', 'export', 'Sign out', '', 'wide') : ''}
+      ${state?.session && !need ? btn('signOutAll', 'export', 'Sign out from all devices', '', 'wide danger') : ''}</div>`;
   }
 
-  async function signOut() {
+  /* Puts this account's data away (kept in this browser) and forgets the sign-in. */
+  async function hide(always) {
+    if (state.linked) diff();
+    const sub = state.user.sub;
+    state.session = state.token = '';
+    state.exp = 0;
+    if (always || state.owned || state.linked) {
+      await put('stash-' + sub, {data: JSON.stringify(data), state});
+      data = blank();
+      previous = null;
+      await removeKey('previous');
+    }
+    state = null;
+    error = '';
+    await removeKey('sync');
+    await save();
+  }
+
+  async function signOut(everywhere) {
     if (navigator.onLine && signedIn()) await run(false);
     const n = waiting();
-    const yes = await ask('Sign out?', 'This account\'s data will be hidden on this phone. It comes back when the same account signs in.' +
+    const yes = await ask(everywhere ? 'Sign out from all devices?' : 'Sign out?', 'This account\'s data will be hidden on this phone. It comes back when the same account signs in.' +
+      (everywhere ? '\n\nYour other devices must sign in again.' : '') +
       (n ? '\n\n' + plural(n, 'change') + ' not sent yet. They are kept and sent after the next sign in.' : ''), [['yes', 'Sign out']]);
     if (!yes) return;
+    let failed = false;
     await locked(async () => {
       if (!await readState()) return;
-      if (state.linked) diff();
-      const sub = state.user.sub;
-      state.token = '';
-      state.exp = 0;
-      if (state.linked) {
-        await put('stash-' + sub, {data: JSON.stringify(data), state});
-        data = blank();
-        previous = null;
-        await removeKey('previous');
-      }
-      state = null;
-      error = '';
-      await removeKey('sync');
-      await save();
+      if (state.session && navigator.onLine) {
+        try { await post({action: everywhere ? 'logoutAll' : 'logout'}); }
+        catch (e) { failed = !/login/.test(e?.message); }
+      } else failed = everywhere;
+      if (everywhere && failed) return;
+      await hide(false);
     });
+    if (everywhere && failed) return toast('Could not reach the Sheet. You are still signed in.');
     window.google?.accounts?.id?.disableAutoSelect();
     stopSelecting();
     hideUndo();
@@ -491,7 +518,8 @@ window.Sync = (() => {
   async function start() {
     Object.assign(actions, {
       syncNow: () => { error = ''; run(true); paint(); },
-      signOut: () => { signOut(); },
+      signOut: () => { signOut(false); },
+      signOutAll: () => { signOut(true); },
       openSync: () => go({tab: 'more', view: 'settings'})
     });
     await readState();
