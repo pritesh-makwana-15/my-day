@@ -86,6 +86,20 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .swatches span{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);color:var(--text)}
 .swatches input:checked+span{outline:3px solid var(--text);outline-offset:-3px}
 .banner{border-color:var(--warn)}
+.treerow{display:block;width:100%;border:0;background:none;padding:6px 0;text-align:left;border-radius:8px}
+.treerow .treehead{display:flex;align-items:center;gap:8px}
+.treerow .grow{min-width:0;overflow-wrap:anywhere}
+.treerow .muted{white-space:nowrap;font-size:.8rem}
+.treerow .ic{width:16px;height:16px;flex:none;transition:transform .15s}
+.treerow[aria-expanded=true] .ic{transform:rotate(90deg)}
+.treerow .bar{margin:6px 0 0;height:7px}
+.preview{max-height:45vh;overflow:auto}
+.treekids{border-left:2px solid var(--line);margin-left:7px;padding-left:10px}
+#syncbar{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .25s ease,opacity .25s ease,visibility .25s}
+#syncbar>div{overflow:hidden;min-height:0}
+#syncbar.show{grid-template-rows:1fr;opacity:1;visibility:visible}
+#syncbarin{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:6px 14px 0;font-size:.85rem;text-align:center}
+#syncbarin button{min-height:36px}
 .sync.ok{color:var(--ok)}.sync.warn{color:var(--warn)}.sync.bad{color:var(--bad)}
 #gsibtn{min-height:44px;margin:8px 0;color-scheme:light}
 .tag.wip{background:var(--warn);color:var(--card)}
@@ -196,6 +210,7 @@ dialog[open]::backdrop{animation:fade .18s ease}
 </head>
 <body>
 <header><div class="wrap"><button id="backbtn" aria-label="Back" hidden></button><h1 id="apptitle">My Day</h1><span id="apptoday" class="muted"></span><button id="selectbtn" hidden>Select</button><button id="themebtn" aria-label="Toggle dark mode"></button></div></header>
+<div id="syncbar" role="status"><div><div class="wrap" id="syncbarin"></div></div></div>
 <main class="wrap" id="main"><p class="muted" data-loading>Loading your data…</p></main>
 <nav><div class="wrap" id="nav"></div></nav>
 <dialog id="dlg"></dialog>
@@ -206,6 +221,7 @@ dialog[open]::backdrop{animation:fade .18s ease}
 <div id="undobar" role="status" hidden></div>
 <div id="toast" role="status"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
+<input type="file" id="importfile" accept=".json,application/json" hidden>
 
 <script>
 /* If the data does not open in time, say so. Nothing is changed or replaced. */
@@ -223,7 +239,7 @@ const syncState = change => new Promise(done => {
   tx.oncomplete = tx.onabort = () => done();
 });
 window.Sync = {
-  card: () => '', chip: () => '', changed() {},
+  card: () => '', paint() {}, changed() {},
   forget: () => syncState(os => os.delete('sync')),
   replaced: () => syncState((os, s) => { if (s) os.put({...s, linked: false, paused: true, since: 0, items: {}}, 'sync'); })
 };
@@ -593,6 +609,52 @@ function projectProgress(p) {
   return {...ratio(list.filter(t => t.done).length, list.length), unit:'tasks'};
 }
 
+/* ================= progress tree ================= */
+/* A repeating task counts once: its latest day up to today, or the first coming one if none has arrived. */
+function countedTasks() {
+  const list = liveTasks().filter(t => t.type !== 'rest');
+  const byId = new Map(list.map(t => [t.id, t])), later = new Set(list.map(t => t.nextId).filter(id => byId.has(id)));
+  const out = [], seen = new Set();
+  const take = first => {
+    const chain = [];
+    for (let t = first; t && !seen.has(t.id); t = byId.get(t.nextId)) { seen.add(t.id); chain.push(t); }
+    if (!chain.length) return;
+    chain.sort((a,b) => a.date.localeCompare(b.date));
+    out.push(chain.filter(t => t.date <= today()).pop() ?? chain[0]);
+  };
+  list.filter(t => !later.has(t.id)).forEach(take);
+  list.forEach(take);
+  return out;
+}
+/* 0 to 1: a ticked task is complete, otherwise its share of ticked subtasks */
+const taskShare = t => t.done ? 1 : t.subtasks.length ? t.subtasks.filter(s => s.done).length / t.subtasks.length : 0;
+const openNodes = new Set();   // which rows are open; all closed when the app starts
+function treeRow(key, name, done, total, pct, dot='') {
+  const open = openNodes.has(key);
+  return `<button type="button" class="treerow" data-act="toggleNode" data-v="${esc(key)}" aria-expanded="${open}">
+    <span class="treehead">${icon('next')}<span class="grow">${dot}${esc(name)}</span><span class="muted">${done} / ${total} · ${pct}%</span></span>${bar({pct})}</button>`;
+}
+function progressTree(list) {
+  const groups = data.projects.filter(p => !p.archived).map(p => ({id:p.id, name:p.name, color:p.color, tasks:list.filter(t => t.projectId === p.id)}));
+  const loose = list.filter(t => !project(t.projectId));
+  if (loose.length) groups.push({id:'none', name:'No project', color:'var(--muted)', tasks:loose});
+  return groups.map(g => {
+    const pct = g.tasks.length ? Math.round(g.tasks.reduce((n,t) => n + taskShare(t), 0) * 100 / g.tasks.length) : 0;
+    let h = treeRow('p:'+g.id, g.name, g.tasks.filter(t => t.done).length, g.tasks.length, pct, `<span class="dot" style="background:${g.color}"></span>`);
+    if (openNodes.has('p:'+g.id)) {
+      const tasks = [...g.tasks].sort((a,b) => (a.done - b.done) || (a.date||'9999').localeCompare(b.date||'9999'));
+      h += `<div class="treekids">${tasks.map(t => {
+        const subs = t.subtasks, done = subs.length ? subs.filter(s => s.done).length : +t.done, total = subs.length || 1;
+        let row = treeRow('t:'+t.id, taskTitle(t) + (t.date ? ' · ' + shortDay(t.date) : ''), done, total, Math.round(taskShare(t)*100));
+        if (openNodes.has('t:'+t.id)) row += `<div class="treekids">${subs.map(s => `<div class="subrow"><label class="sub ${s.done?'done':''}"><input type="checkbox" data-subcheck="${esc(t.id)}" data-item="${esc(s.id)}" ${s.done?'checked':''}><span>${esc(s.text)}</span></label></div>`).join('') || empty('No subtasks.')}
+          ${btn('openTask','next','Task details',idAttr(t.id))}</div>`;
+        return row;
+      }).join('') || empty('No tasks.')}</div>`;
+    }
+    return `<div class="card tree">${h}</div>`;
+  }).join('') || empty('No active projects.');
+}
+
 /* ================= ordering and repeating ================= */
 function slotRank(slot) {
   const s = slot.toLowerCase();
@@ -772,7 +834,7 @@ const views = {
   today() {
     const d = today(), list = tasksOn(d), exams = examsOn(d);
     const pending = liveTasks().filter(t => !t.done && t.date && lastDay(t) < d && t.type !== 'rest').sort((a,b) => a.date.localeCompare(b.date));
-    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')}</h2>${Sync.chip()}${filterBar()}`;
+    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')}</h2>${filterBar()}`;
     /* With no filter, tasks in progress are gathered at the top instead of in the lists below. */
     const rest = l => ui.status === 'all' ? l.filter(t => !t.wip) : shown(l);
     const wip = liveTasks().filter(t => t.wip);
@@ -782,7 +844,7 @@ const views = {
     const next = examsActive() && sortedExams().find(e => !examStatus(e).over);
     if (next) {
       const p = progress(data.subjects);
-      h += `<div class="card link" data-act="openProject" ${idAttr(examProj().id)}><div class="row"><div class="grow"><div class="big">${p.pct}%</div><div class="muted">${p.done} of ${p.total} units studied</div></div>
+      h += `<div class="card link" data-act="openProject" ${idAttr(examProj().id)}><div class="row"><div class="grow"><div class="big">${p.pct}% <span class="muted" style="font-size:1rem">units</span></div><div class="muted">${p.done} of ${p.total} units studied</div></div>
         <div class="count">${esc(subName(next.subjectId))} exam<br>${examStatus(next).text}</div>${del('exam', next.id)}</div>${bar(p)}</div>`;
     }
     h += `<h2>Today's tasks (${list.filter(t=>t.done).length}/${list.length} done)</h2><div class="card">${quickAdd(d,'')}${
@@ -861,16 +923,10 @@ const views = {
 
   progress() {
     const live = data.projects.filter(p => !p.archived);
-    const list = liveTasks().filter(t => t.type !== 'rest');
+    const list = countedTasks();
     const all = ratio(list.filter(t => t.done).length, list.length);
     let h = `<h2>All tasks</h2><div class="card"><div class="big">${all.pct}%</div><div class="muted">${all.done} of ${all.total} tasks done · ${list.filter(t => t.wip).length} in progress</div>${bar(all)}</div>
-      <h2>By project</h2>${live.map(p => projectCard(p)).join('') || empty('No active projects.')}`;
-    if (examsActive()) {
-      const p = progress(data.subjects);
-      const count = type => { const l = data.tasks.filter(t => t.type === type); return `${l.filter(t=>t.done).length} / ${l.length}`; };
-      h += `<h2>${esc(examProj().name)}: overall units</h2><div class="card"><div class="big">${p.pct}%</div><div class="muted">${p.done} of ${p.total} units</div>${bar(p)}
-        <div class="muted">Study tasks: ${count('study')} · Revision tasks: ${count('revision')} (revision does not count toward units)</div></div><h2>By subject</h2>${subjectCards(false)}`;
-    }
+      <h2>By project</h2>${progressTree(list)}`;
     if (data.habits.length) h += `<h2>Habits</h2><div class="card">${data.habits.map(x => `<div class="task"><b class="grow">${esc(x.name)}</b><span class="muted">${streakText(x)}</span>${del('habit', x.id)}</div>`).join('')}</div>`;
     return h;
   },
@@ -912,6 +968,9 @@ const views = {
       <h2>Safe storage</h2><div class="card"><b>Persistent storage:</b> <span id="persist">${status}</span>
         ${persisted === false ? btn('persist','check','Ask again','','wide') : ''}
         <div class="muted">Data is saved on this phone after every change.</div></div>
+      <h2>Import tasks</h2><div class="card"><div class="muted">Adds tasks from a JSON file. Nothing you have is replaced.</div>
+        ${btn('importTasks','import','Import tasks','','primary wide')}
+        <a href="sample-import.json" download>Download a sample file</a></div>
       <h2>Backup</h2><div class="card"><div>Last backup: <b>${data.lastBackup ? fmtWhen(data.lastBackup) : 'never'}</b></div>
       ${btn('backup','export','Backup to phone','','primary wide')}
       ${btn('restore','import','Restore from a backup','','wide')}
@@ -1018,6 +1077,7 @@ function render() {
   $('#fab').innerHTML = icon('add');
   document.body.classList.toggle('has-fab', fab);
   decorate(before, same);
+  Sync.paint();
 }
 
 /* ================= forms ================= */
@@ -1533,6 +1593,83 @@ $('#file').onchange = ev => {
   if (file) chooseRestore(file);
 };
 
+/* ================= import tasks: only ever adds ================= */
+/* The same line in a file always gets the same id, so two devices cannot create two copies. */
+function stableId(prefix, text) {
+  let a = 0x811c9dc5, b = 0x1000193;
+  for (const c of text) { const n = c.codePointAt(0); a = Math.imul(a ^ n, 16777619); b = Math.imul(b ^ n, 2246822519); }
+  return prefix + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+/* Works out what would be added. Throws a readable message if the file is wrong. */
+function planImport(raw) {
+  if (!raw || raw.app !== 'my-day-import' || !Array.isArray(raw.tasks ?? [])) throw new Error('This is not a task import file.');
+  if (!objs(raw.tasks).length && !objs(raw.projects).length) throw new Error('The file has no tasks.');
+  const key = s => s.trim().toLowerCase(), text = v => typeof v === 'string' ? v.trim() : '';
+  const projects = [], tasks = [];
+  let skipped = 0;
+  const idFor = (list, prefix, seed) => { const id = stableId(prefix, seed); return data[list].some(x => x.id === id) ? uid() : id; };
+  const projectFor = (name, extra={}) => {
+    if (!name) return '';
+    const found = [...data.projects].sort((a,b) => a.archived - b.archived).find(p => key(p.name) === key(name)) ?? projects.find(p => key(p.name) === key(name));
+    if (found) return found.id;
+    const made = clean.projects({...extra, name, id:idFor('projects', 'ip', key(name))});
+    projects.push(made);
+    return made.id;
+  };
+  for (const p of objs(raw.projects)) projectFor(text(p.name), {target:p.target, color:p.color});
+  const mark = t => [t.projectId, key(taskTitle(t)), t.date, t.from ?? ''].join('|');
+  const have = new Set(data.tasks.map(mark));
+  objs(raw.tasks).forEach((r, i) => {
+    const title = text(r.title), where = `Task ${i + 1}${title ? ' "' + title + '"' : ''}: `;
+    const fail = why => { throw new Error(where + why); };
+    if (!title) fail('has no title.');
+    for (const k of ['date','endDate']) if (text(r[k]) && !(isDate(r[k]) && ymd(parseDate(r[k])) === r[k])) fail(`"${k}" must be a real date like 2027-01-15.`);
+    for (const k of ['from','to']) if (text(r[k]) && !/^([01]\d|2[0-3]):[0-5]\d$/.test(r[k])) fail(`"${k}" must be a time like 09:30 or 18:00.`);
+    const priority = key(text(r.priority)).replace('medium', 'med');
+    if (!['','low','med','high'].includes(priority)) fail('priority must be low, medium or high.');
+    const when = {date:text(r.date), endDate:text(r.endDate) === text(r.date) ? '' : text(r.endDate), from:text(r.from), to:text(r.to), slot:text(r.slot)};
+    if (whenError(when)) fail(whenError(when) + '.');
+    const projectId = projectFor(text(r.project));
+    const subtasks = (Array.isArray(r.subtasks) ? r.subtasks : []).map(s => typeof s === 'string' ? {text:s} : s ?? {}).filter(s => text(s.text));
+    const t = newTask({...when, title, projectId, priority, note:text(r.note)});
+    if (have.has(mark(t))) { skipped++; return; }
+    have.add(mark(t));
+    t.id = idFor('tasks', 'it', mark(t));
+    t.subtasks = subtasks.map((s, n) => ({id:t.id + '_' + n, text:text(s.text), done:s.done === true}));
+    tasks.push(t);
+  });
+  return {projects, tasks, skipped};
+}
+async function chooseImport(file) {
+  let plan;
+  try { plan = planImport(JSON.parse(await file.text())); }
+  catch (e) { return ask('Cannot import this file', e instanceof SyntaxError ? 'The file is not valid JSON.' : e.message, []); }
+  const {projects, tasks, skipped} = plan;
+  const names = new Map([...data.projects, ...projects].map(p => [p.id, p.name]));
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<h3>Import tasks</h3><p><b>${plural(tasks.length,'new task')}</b>, ${plural(projects.length,'new project')}${skipped ? `, ${skipped} already there (skipped)` : ''}</p>
+    ${projects.length ? `<p class="muted">New projects: ${projects.map(p => esc(p.name)).join(', ')}</p>` : ''}
+    <div class="preview">${tasks.map(t => `<div class="task"><div class="grow"><b>${esc(t.title)}</b><div class="muted">${esc([
+      names.get(t.projectId) ?? 'No project', t.date ? shortDay(t.date) + (t.endDate ? '–' + shortDay(t.endDate) : '') : 'No date', timeText(t),
+      {low:'Low',med:'Medium',high:'High'}[t.priority], t.subtasks.length ? plural(t.subtasks.length,'subtask') : ''].filter(Boolean).join(' · '))}</div></div></div>`).join('') || empty('Nothing new to add.')}</div>
+    <div class="row" style="margin-top:12px"><button type="button" class="grow" data-cancel>Cancel</button>
+    ${tasks.length || projects.length ? '<button type="button" class="primary grow" data-ok>Add</button>' : ''}</div>`;
+  dlg.querySelector('[data-cancel]').onclick = () => dlg.close();
+  const ok = dlg.querySelector('[data-ok]');
+  if (ok) ok.onclick = () => {
+    dlg.close();
+    data.projects.push(...projects);
+    tasks.forEach(place);
+    commit(); toast(`Added ${plural(tasks.length,'task')}`);
+  };
+  dlg.showModal();
+}
+$('#importfile').onchange = ev => {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (file) chooseImport(file);
+};
+
 /* ================= actions ================= */
 const byId = (list, el) => data[list].find(x => x.id === el.dataset.id);
 const actions = {
@@ -1541,6 +1678,7 @@ const actions = {
   seg: el => { ui[el.dataset.name] = el.dataset.v; render(); },
   month: el => { const [y,m] = ui.month.split('-').map(Number); ui.month = ymd(new Date(y, m-1 + +el.dataset.v, 1)).slice(0,7); ui.day = ui.month + '-01'; render(); },
   pickDay: el => { ui.day = el.dataset.v; render(); },
+  toggleNode: el => { const k = el.dataset.v; openNodes.has(k) ? openNodes.delete(k) : openNodes.add(k); render(); },
   goToday: () => { ui.day = today(); ui.month = ui.day.slice(0,7); render(); },
 
   openTask: el => go({tab:route.tab, view:'task', id:el.dataset.id}),
@@ -1590,6 +1728,7 @@ const actions = {
   persist: async () => { await askPersist(); render(); toast(persisted ? 'Granted' : 'The browser did not grant it yet'); },
   backup,
   restore: () => $('#file').click(),
+  importTasks: () => $('#importfile').click(),
   undoReplace: () => { if (confirm('Go back to the data from before the last restore or reset?')) replaceData(normalize(JSON.parse(previous)), 'Previous data is back'); },
   reset: () => {
     if (confirm('Reset everything to the default data?\n\nAll your projects, tasks, habits, notes and Trash are removed. Back up first if unsure.'))

@@ -10,6 +10,7 @@ window.Sync = (() => {
      user {sub,email}, token, exp, linked, since, last,
      items {"collection|id": {j: content, u: updated, p: 1 if not sent, d: 1 if deleted}} */
   let state = null, error = '', running = false, again = false, timer = 0, gsi = null, prompted = false;
+  let announce = false, hideAt = 0, hideTimer = 0;   // the line under the header
 
   const readState = async () => (state = await get('sync') || null);
   const writeState = () => put('sync', state);
@@ -279,8 +280,9 @@ window.Sync = (() => {
     return true;
   }
 
-  async function run(byUser) {
+  async function run(byUser, show) {
     if (!canSave) return;
+    if (show || byUser) announce = true;
     if (running) { again = true; return; }
     running = true;
     again = false;
@@ -295,7 +297,15 @@ window.Sync = (() => {
         }
         paint();
         if (!state.linked && !await link(byUser)) return;
-        if (await exchange(byUser)) { state.last = Date.now(); error = ''; await writeState(); }
+        if (await exchange(byUser)) {
+          state.last = Date.now(); error = ''; await writeState();
+          if (announce) {
+            announce = false;
+            hideAt = Date.now() + 3000;
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(paint, 3050);
+          }
+        }
       });
     } catch (e) {
       error = navigator.onLine ? (e?.message || 'unknown error') : '';
@@ -303,7 +313,7 @@ window.Sync = (() => {
     } finally {
       running = false;
       if (state && !busy()) render(); else paint();
-      if (again && !busy() && !error) soon(1000);
+      if (again && !error) soon(busy() ? 3000 : 500);   // if someone is typing, show the new data right after
     }
   }
   function soon(ms = 500) {
@@ -328,6 +338,24 @@ window.Sync = (() => {
   }
   function paint() {
     document.querySelectorAll('[data-syncline]').forEach(el => el.innerHTML = line());
+    banner();
+  }
+  /* "Synced" shows for 3 seconds. Problems stay until they are solved. */
+  function banner() {
+    const bar = document.querySelector('#syncbar'), box = document.querySelector('#syncbarin');
+    let html = '';
+    const say = (kind, text, act, label) => `<span class="sync ${kind}">${esc(text)}</span>${act ? btn(act, '', label) : ''}`;
+    if (state && route.view !== 'settings') {
+      const [kind, text] = status();
+      if (running && announce && signedIn() && navigator.onLine) html = say('', 'Syncing…');
+      else if (kind === 'bad') html = say(kind, text.split(' · last sync')[0], 'syncNow', 'Retry');
+      else if (!signedIn()) html = say('warn', navigator.onLine ? 'Sign in again to sync' : 'Waiting to sync: you are offline', navigator.onLine ? 'openSync' : '', 'Sign in');
+      else if (!state.linked) html = say('warn', 'Waiting to sync', 'syncNow', 'Sync now');
+      else if (!navigator.onLine) html = say('warn', 'Waiting to sync: you are offline');
+      else if (Date.now() < hideAt) html = say('ok', 'Synced');
+    }
+    if (html && box.innerHTML !== html) box.innerHTML = html;   // keep the old words while it closes
+    bar.classList.toggle('show', !!html);
   }
   /* Card in Settings. */
   function card() {
@@ -338,8 +366,6 @@ window.Sync = (() => {
       ${need ? '<div id="gsibtn"></div>' : btn('syncNow', 'reset', error ? 'Retry' : 'Sync now', '', 'primary wide')}
       ${state ? btn('signOut', 'export', 'Sign out', '', 'wide') : ''}</div>`;
   }
-  /* Small line on Today, only for signed-in users. */
-  const chip = () => state ? `<button class="ghost wide" data-act="openSync"><span data-syncline>${line()}</span></button>` : '';
 
   async function signOut() {
     if (navigator.onLine && signedIn()) await run(false);
@@ -398,12 +424,13 @@ window.Sync = (() => {
     await readState();
     new MutationObserver(drawButton).observe(document.querySelector('#main'), {childList: true});
     render();
-    window.addEventListener('online', () => run(false));
+    window.addEventListener('online', () => run(false, true));
     window.addEventListener('offline', paint);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) run(false); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) run(false, true); });
+    window.addEventListener('pageshow', e => { if (e.persisted) run(false, true); });
     setInterval(() => { if (!document.hidden) run(false); }, 60000);
-    run(false);
+    run(false, true);
   }
 
-  return {card, chip, start, forget, replaced, changed: () => { if (state) soon(); }, run};
+  return {card, paint, start, forget, replaced, changed: () => { if (state) soon(); }, run};
 })();
