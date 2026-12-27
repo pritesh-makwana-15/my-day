@@ -1,0 +1,409 @@
+'use strict';
+/* Two-way sync between this browser (IndexedDB) and a private Google Sheet.
+   Every change is saved in the browser first. Nothing here is a password or secret. */
+const Sync = (() => {
+  const CLIENT_ID = '870887006025-vrlifh3fi0tc4lae19pt9h80c9p3t3g9.apps.googleusercontent.com';
+  const URL_EXEC = 'https://script.google.com/macros/s/AKfycbzEBUiSwbCiASXSbPDcHnLAHLa0jfdxYAstfQdMaSyf90mf_20pPTIOD2HhFiAuT-YHoA/exec';
+  const BATCH = 400;
+
+  /* state (IndexedDB key "sync"):
+     user {sub,email}, token, exp, linked, since, last,
+     items {"collection|id": {j: content, u: updated, p: 1 if not sent, d: 1 if deleted}} */
+  let state = null, error = '', running = false, again = false, timer = 0, gsi = null, prompted = false;
+
+  const readState = async () => (state = await get('sync') || null);
+  const writeState = () => put('sync', state);
+  const removeKey = key => new Promise((res, rej) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(key);
+    tx.oncomplete = () => res();
+    tx.onabort = () => rej(tx.error);
+  });
+  /* One job at a time, also across two open tabs. */
+  let chain = Promise.resolve();
+  const locked = job => {
+    if (navigator.locks) return navigator.locks.request('my-day-sync', job);
+    const run = chain.then(job);
+    chain = run.catch(() => {});
+    return run;
+  };
+
+  /* ---------- the app data as separate items ---------- */
+  /* Same content gives the same text, whatever order the fields are in. */
+  const canon = value => JSON.stringify(value, (k, v) => v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
+  function flatten(d) {
+    const out = new Map();
+    for (const list of LISTS) {
+      for (const x of d[list]) out.set(list + '|' + x.id, canon(clean[list](x)));
+      out.set('settings|order_' + list, canon({ids: d[list].map(x => x.id)}));
+    }
+    out.set('settings|main', canon({name: d.name, title: d.title, theme: d.theme}));
+    return out;
+  }
+  /* Puts changes from the Sheet into the app data. */
+  function apply(items) {
+    const orders = [];
+    for (const it of items) {
+      if (it.collection === 'settings') {
+        if (it.deleted) continue;
+        if (it.id === 'main') {
+          data.name = str(it.data.name);
+          data.title = str(it.data.title, 'My Day');
+          data.theme = ['auto', 'light', 'dark'].includes(it.data.theme) ? it.data.theme : 'auto';
+        } else if (it.id.startsWith('order_')) orders.push(it);
+        continue;
+      }
+      if (!LISTS.includes(it.collection)) continue;
+      const list = data[it.collection], i = list.findIndex(x => x.id === it.id);
+      if (it.deleted) { if (i >= 0) list.splice(i, 1); continue; }
+      const item = clean[it.collection]({...it.data, id: it.id});
+      if (i >= 0) list[i] = item; else list.push(item);
+    }
+    for (const o of orders) {
+      const name = o.id.slice(6);
+      if (!LISTS.includes(name) || !Array.isArray(o.data.ids)) continue;
+      const pos = new Map(o.data.ids.map((id, i) => [id, i]));
+      data[name].sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
+    }
+  }
+  /* Notes what changed since the last look. This is the offline queue. */
+  function diff() {
+    const now = flatten(data), time = Date.now();
+    let changed = false;
+    for (const [key, j] of now) {
+      const old = state.items[key];
+      if (!old || old.d || old.j !== j) { state.items[key] = {j, u: time, p: 1}; changed = true; }
+    }
+    for (const [key, old] of Object.entries(state.items)) {
+      if (!now.has(key) && !old.d) { state.items[key] = {j: '{}', u: time, p: 1, d: 1}; changed = true; }
+    }
+    return changed;
+  }
+  const waiting = () => state ? Object.values(state.items).filter(x => x.p).length : 0;
+
+  /* Empty, or only the starter data nobody has touched. */
+  function untouched(d) {
+    if (d.trash.length) return false;
+    if (LISTS.every(k => !d[k].length)) return true;
+    const start = defaults();
+    return LISTS.every(k => JSON.stringify(d[k]) === JSON.stringify(start[k]));
+  }
+  const blank = () => normalize({app: 'exam-tracker', version: VERSION, title: 'My Day', theme: data.theme,
+    projects: [], subjects: [], tasks: [], exams: [], routine: [], habits: [], memos: []});
+
+  /* ---------- Google sign-in ---------- */
+  const signedIn = () => !!(state && state.token && state.exp > Date.now() + 30000);
+  const decode = token => {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part), c => c.charCodeAt(0))));
+  };
+  function loadGoogle() {
+    gsi ??= new Promise((res, rej) => {
+      const ready = () => {
+        google.accounts.id.initialize({client_id: CLIENT_ID, auto_select: true, callback: r => signIn(r.credential)});
+        res();
+      };
+      if (window.google?.accounts?.id) return ready();
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.onload = ready;
+      s.onerror = () => { gsi = null; s.remove(); rej(new Error('offline')); };
+      document.head.append(s);
+    });
+    return gsi;
+  }
+  /* Draws Google's own button wherever the screen has room for it. */
+  function drawButton() {
+    const box = document.querySelector('#gsibtn');
+    if (!box || box.childElementCount) return;
+    loadGoogle().then(() => {
+      if (box.isConnected && !box.childElementCount)
+        google.accounts.id.renderButton(box, {theme: 'outline', size: 'large', text: 'signin_with', width: 260});
+    }).catch(() => { box.textContent = 'Connect to the internet to sign in.'; });
+  }
+
+  async function signIn(token) {
+    let who;
+    try { who = decode(token); } catch { return toast('Sign in did not work'); }
+    await locked(async () => {
+      await readState();
+      if (state?.user && state.user.sub !== who.sub)
+        return toast('Sign out of ' + state.user.email + ' first');
+      if (!state) {
+        const stash = await get('stash-' + who.sub);
+        if (stash) {                       // this person signed out here before
+          await keepCopy();
+          data = normalize(JSON.parse(stash.data));
+          state = stash.state;
+          await save();
+          await removeKey('stash-' + who.sub);
+        } else state = {user: {sub: who.sub, email: who.email}, linked: false, since: 0, items: {}};
+      }
+      state.token = token;
+      state.exp = who.exp * 1000;
+      error = '';
+      await writeState();
+    });
+    render();
+    await run(true);
+  }
+
+  async function keepCopy() {
+    previous = JSON.stringify(data);
+    await put('previous', previous);
+  }
+
+  async function post(body) {
+    const res = await fetch(URL_EXEC, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify({...body, idToken: state.token})});
+    const out = await res.json();
+    if (!out.ok) {
+      if (/login/.test(out.error)) { state.token = ''; await writeState(); }
+      throw new Error(out.error);
+    }
+    return out;
+  }
+
+  /* Not while a form is open or someone is typing: replacing items then could lose the edit. */
+  const busy = () => document.querySelector('#dlg').open || document.querySelector('#dlg2').open ||
+    document.querySelector('#ask').open || !!document.activeElement?.matches('input[type=text],input[type=search],textarea,select') ||
+    !!document.querySelector('[data-quick] input')?.value;
+
+  /* First time on this browser: always download before anything is uploaded. */
+  async function link(byUser) {
+    if (state.paused && !byUser) return false;
+    const cloud = await post({since: 0, changes: []});
+    const real = cloud.items.filter(it => !it.deleted && it.collection !== 'settings');
+    if (busy()) return false;
+    if (!cloud.items.length) {
+      if (!byUser) return false;
+      const yes = LISTS.every(k => !data[k].length) || await ask('Upload to your account?', 'Your Sheet is empty for ' + state.user.email + '.\nUpload from this phone:\n' + summary(data), [['yes', 'Upload']]);
+      if (!yes) return false;
+      state.items = {};
+      diff();
+    } else {
+      let mode = 'download';
+      if (!untouched(data)) {
+        if (!byUser) return false;
+        mode = await ask('This phone and your account both have data',
+          'Account: ' + plural(real.length, 'item') + '\nThis phone: ' + summary(data) +
+          '\n\nCombine keeps both. Where the same item is in both, the account copy is used.\nDownload uses only the account data.',
+          [['combine', 'Combine'], ['download', 'Download']]);
+        if (!mode) return false;
+      }
+      await keepCopy();
+      if (mode === 'download') {
+        const theme = data.theme;
+        data = blank();
+        data.theme = theme;
+      }
+      apply(cloud.items);
+      state.items = {};
+      const mine = flatten(data);
+      for (const it of cloud.items) {
+        const key = it.collection + '|' + it.id;
+        state.items[key] = it.deleted ? {j: '{}', u: it.updated, d: 1} : {j: mine.get(key) ?? JSON.stringify(it.data), u: it.updated};
+      }
+      if (mode === 'combine') {
+        /* keep the account's order, with this phone's own items after it */
+        for (const [key, j] of mine) {
+          const old = state.items[key];
+          if (!old || old.d) state.items[key] = {j, u: Date.now(), p: 1};
+          else if (key.startsWith('settings|order_')) state.items[key] = {j, u: Date.now(), p: 1};
+        }
+      } else diff();                                 // nothing from this phone is pending
+      if (mode === 'download') for (const x of Object.values(state.items)) delete x.p;
+      await save();
+    }
+    state.linked = true;
+    delete state.paused;
+    state.since = cloud.rev;
+    await writeState();
+    return true;
+  }
+
+  /* Send what is waiting, then take what is new. */
+  async function exchange(byUser) {
+    diff();
+    const deletes = Object.values(state.items).filter(x => x.p && x.d).length;
+    const known = Object.keys(state.items).length;
+    if (deletes > 20 && deletes > known / 3 && !state.allowDeletes) {
+      if (!byUser || busy()) throw new Error(plural(deletes, 'delete') + ' waiting. Tap Sync now to confirm.');
+      if (!await ask('Delete in your account too?', plural(deletes, 'item') + ' will be marked deleted in your Sheet.', [['yes', 'Delete them']]))
+        throw new Error('Not sent: ' + plural(deletes, 'delete') + ' waiting');
+      state.allowDeletes = true;
+    }
+    await writeState();
+    let bad = 0;
+    const skip = new Set();
+    for (;;) {
+      const keys = Object.keys(state.items).filter(k => state.items[k].p && !skip.has(k)).slice(0, BATCH);
+      const sent = new Map(keys.map(k => [k, state.items[k]]));
+      const changes = keys.map(k => {
+        const [collection, id] = k.split('|'), x = state.items[k];
+        return {collection, id, updated: x.u, deleted: !!x.d, data: x.d ? undefined : JSON.parse(x.j)};
+      });
+      const out = await post({since: state.since, changes});
+      if (busy()) { again = true; return false; }     // try again later; nothing is lost
+      diff();                                         // anything typed while we were waiting
+      for (const a of out.applied) {
+        const key = a.collection + '|' + a.id, x = state.items[key];
+        if (x && sent.get(key) && x.j === sent.get(key).j && x.u === sent.get(key).u) delete x.p;
+      }
+      for (const r of out.rejected) { skip.add(r.collection + '|' + r.id); bad++; }
+      /* Newest wins, item by item. */
+      const incoming = new Map();
+      for (const it of [...out.items, ...out.conflicts]) incoming.set(it.collection + '|' + it.id, it);
+      const take = [];
+      for (const [key, it] of incoming) {
+        const x = state.items[key];
+        if (x?.p && x.u > it.updated) continue;       // ours is newer and still to be sent
+        take.push(it);
+      }
+      const before = JSON.stringify(data);
+      apply(take);
+      const mine = flatten(data);
+      for (const it of take) {
+        const key = it.collection + '|' + it.id;
+        state.items[key] = it.deleted ? {j: '{}', u: it.updated, d: 1} : {j: mine.get(key) ?? JSON.stringify(it.data), u: it.updated};
+      }
+      diff();
+      state.since = out.rev;
+      if (JSON.stringify(data) !== before) await save();
+      await writeState();
+      if (keys.length < BATCH) break;
+    }
+    delete state.allowDeletes;
+    if (bad) throw new Error(plural(bad, 'item') + ' too big or not accepted');
+    return true;
+  }
+
+  async function run(byUser) {
+    if (!canSave) return;
+    if (running) { again = true; return; }
+    running = true;
+    again = false;
+    try {
+      await locked(async () => {
+        if (!await readState()) return;
+        if (state.linked && diff()) await writeState();
+        if (!navigator.onLine) return;
+        if (!signedIn()) {
+          if (!prompted) { prompted = true; loadGoogle().then(() => google.accounts.id.prompt()).catch(() => {}); }
+          return;
+        }
+        paint();
+        if (!state.linked && !await link(byUser)) return;
+        if (await exchange(byUser)) { state.last = Date.now(); error = ''; await writeState(); }
+      });
+    } catch (e) {
+      error = navigator.onLine ? (e?.message || 'unknown error') : '';
+      if (state) await writeState().catch(() => {});
+    } finally {
+      running = false;
+      if (state && !busy()) render(); else paint();
+      if (again && !busy() && !error) soon(1000);
+    }
+  }
+  function soon(ms = 1500) {
+    clearTimeout(timer);
+    timer = setTimeout(() => run(false), ms);
+  }
+
+  /* ---------- what the screen shows ---------- */
+  function status() {
+    if (!state) return ['', 'Not signed in'];
+    const last = state.last ? ' · last sync ' + new Date(state.last).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
+    if (running && signedIn() && navigator.onLine) return ['', 'Syncing…' + last];
+    if (error && !/login/.test(error)) return ['bad', 'Sync failed: ' + error + last];
+    if (!signedIn()) return ['warn', 'Waiting to sync: sign in again' + last];
+    if (!state.linked) return ['warn', 'Waiting to sync: tap Sync now' + last];
+    if (waiting() || !navigator.onLine) return ['warn', 'Waiting to sync' + (waiting() ? ' (' + waiting() + ')' : '') + last];
+    return ['ok', 'Synced' + last];
+  }
+  function line() {
+    const [kind, text] = status();
+    return `<span class="sync ${kind}">${esc(text)}</span>`;
+  }
+  function paint() {
+    document.querySelectorAll('[data-syncline]').forEach(el => el.innerHTML = line());
+  }
+  /* Card in Settings. */
+  function card() {
+    const need = !signedIn();
+    return `<div class="card"><b>Sync with Google Sheet</b>
+      <p data-syncline role="status">${line()}</p>
+      ${state ? `<p class="muted">${esc(state.user.email)}</p>` : '<p class="muted">Optional. The app works without it.</p>'}
+      ${need ? '<div id="gsibtn"></div>' : btn('syncNow', 'reset', 'Sync now', '', 'primary wide')}
+      ${state ? btn('signOut', 'export', 'Sign out', '', 'wide') : ''}</div>`;
+  }
+  /* Small line on Today, only for signed-in users. */
+  const chip = () => state ? `<button class="ghost wide" data-act="openSync"><span data-syncline>${line()}</span></button>` : '';
+
+  async function signOut() {
+    if (navigator.onLine && signedIn()) await run(false);
+    const n = waiting();
+    const yes = await ask('Sign out?', 'This account\'s data will be hidden on this phone. It comes back when the same account signs in.' +
+      (n ? '\n\n' + plural(n, 'change') + ' not sent yet. They are kept and sent after the next sign in.' : ''), [['yes', 'Sign out']]);
+    if (!yes) return;
+    await locked(async () => {
+      if (!await readState()) return;
+      if (state.linked) diff();
+      const sub = state.user.sub;
+      state.token = '';
+      state.exp = 0;
+      if (state.linked) {
+        await put('stash-' + sub, {data: JSON.stringify(data), state});
+        data = blank();
+        previous = null;
+        await removeKey('previous');
+      }
+      state = null;
+      error = '';
+      await removeKey('sync');
+      await save();
+    });
+    window.google?.accounts?.id?.disableAutoSelect();
+    stopSelecting();
+    hideUndo();
+    render();
+    toast('Signed out');
+  }
+
+  /* After a restore or reset, an older copy must not be pushed over the account. */
+  async function replaced() {
+    await locked(async () => {
+      if (!await readState()) return;
+      state.linked = false;
+      state.paused = true;          // only a tap on Sync now may continue
+      state.since = 0;
+      state.items = {};
+      await writeState();
+    });
+    if (state) setTimeout(() => toast('Sync paused. Tap Sync now in Settings.'), 100);
+  }
+  /* The browser's data was lost or rebuilt: forget what had been synced. */
+  async function forget() {
+    state = null;
+    await removeKey('sync');
+  }
+
+  async function start() {
+    Object.assign(actions, {
+      syncNow: () => { error = ''; run(true); paint(); },
+      signOut: () => { signOut(); },
+      openSync: () => go({tab: 'more', view: 'settings'})
+    });
+    await readState();
+    new MutationObserver(drawButton).observe(document.querySelector('#main'), {childList: true});
+    render();
+    window.addEventListener('online', () => run(false));
+    window.addEventListener('offline', paint);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) run(false); });
+    setInterval(() => { if (!document.hidden) run(false); }, 60000);
+    run(false);
+  }
+
+  return {card, chip, start, forget, replaced, changed: () => { if (state) soon(); }, run};
+})();

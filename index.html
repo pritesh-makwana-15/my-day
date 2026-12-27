@@ -84,6 +84,8 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .swatches span{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);color:var(--text)}
 .swatches input:checked+span{outline:3px solid var(--text);outline-offset:-3px}
 .banner{border-color:var(--warn)}
+.sync.ok{color:var(--ok)}.sync.warn{color:var(--warn)}.sync.bad{color:var(--bad)}
+#gsibtn{min-height:44px;margin:8px 0;color-scheme:light}
 .tag.wip{background:var(--warn);color:var(--card)}
 .task.wip{border-left:4px solid var(--warn);padding-left:8px}
 /* one task card for every list: checkbox, details, three icon buttons */
@@ -148,17 +150,15 @@ dialog h3{margin:0}
 #toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:.9rem;width:max-content;max-width:90vw;z-index:9}
 #toast:empty{display:none}
 body.selecting #toast{bottom:calc(190px + env(safe-area-inset-bottom))}
-#fab{position:fixed;z-index:6;right:12px;bottom:calc(67px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;border-radius:50%;padding:0;background:var(--accent);border-color:var(--accent);color:var(--on);box-shadow:0 3px 10px #0005}
+#fab{position:fixed;z-index:6;right:14px;bottom:calc(77px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;border-radius:50%;padding:0;background:var(--accent);border-color:var(--accent);color:var(--on);box-shadow:0 3px 10px #0005}
 #fab .ic{width:26px;height:26px}
 #fab[hidden],body:has(dialog[open]) #fab{display:none}
 body.has-fab{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
-body.has-fab::after{content:'';position:fixed;left:0;right:0;bottom:calc(61px + env(safe-area-inset-bottom));height:60px;background:var(--bg);border-top:1px solid var(--line);z-index:5}
-body.has-fab #toast,body.has-fab #undobar{bottom:calc(128px + env(safe-area-inset-bottom))}
-body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(196px + env(safe-area-inset-bottom))}
+body.has-fab #toast,body.has-fab #undobar{bottom:calc(136px + env(safe-area-inset-bottom))}
+body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(204px + env(safe-area-inset-bottom))}
 /* wide screens have room beside the column, so no strip is needed */
 @media (min-width:800px){
   #fab{right:calc(50% - 388px);bottom:calc(80px + env(safe-area-inset-bottom));width:56px;height:56px;min-width:56px}
-  body.has-fab::after{display:none}
   body.has-fab{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
   body.has-fab #toast,body.has-fab #undobar{bottom:calc(72px + env(safe-area-inset-bottom))}
   body.has-fab:has(#undobar:not([hidden])){padding-bottom:calc(144px + env(safe-area-inset-bottom))}
@@ -205,6 +205,7 @@ dialog[open]::backdrop{animation:fade .18s ease}
 <div id="toast" role="status"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 
+<script src="sync.js"></script>
 <script>
 'use strict';
 /* ================= names that must never change (they locate saved data) ================= */
@@ -409,7 +410,7 @@ function save() {
     try {
       while (dirty) {
         dirty = false;
-        if (await putData(JSON.stringify(data))) channel?.postMessage('saved');
+        if (await putData(JSON.stringify(data))) { channel?.postMessage('saved'); Sync.changed(); }
         else { dirty = false; await reloadData(); toast('Changed in another tab. Please repeat your last change.'); }
       }
     } catch { toast('Could not save. Back up now.'); }
@@ -450,6 +451,7 @@ async function start() {
       data = normalize(JSON.parse(text)); rev = await get('rev') || 0;
     } else {
       if (movedMark()) return showError('Your saved data is missing from this browser.');
+      await Sync.forget();
       const legacy = localStorage.getItem(OLD_KEY);
       const oldRaw = legacy ? JSON.parse(legacy) : null;
       data = legacy ? normalize(oldRaw) : defaults();
@@ -466,6 +468,7 @@ async function start() {
   history.replaceState(route, '');
   render();
   askPersist();
+  Sync.start().catch(() => {});
 }
 
 /* Shown instead of the app when loading fails. Nothing is written unless a button is pressed. */
@@ -489,6 +492,7 @@ async function rescue(next) {
   if (broken !== undefined) await put('damaged-' + Date.now(), broken);
   rev = await get('rev') || 0;
   data = next;
+  await Sync.forget();
   if (!await putData(JSON.stringify(data))) return location.reload();
   setMoved();
   location.reload();
@@ -723,7 +727,7 @@ const views = {
   today() {
     const d = today(), list = tasksOn(d), exams = examsOn(d);
     const pending = liveTasks().filter(t => !t.done && t.date && t.date < d && t.type !== 'rest').sort((a,b) => a.date.localeCompare(b.date));
-    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')} · ${fmtDate(d)}</h2>${filterBar()}`;
+    let h = `<h2>${esc(data.name ? 'Hello, '+data.name : 'Hello')} · ${fmtDate(d)}</h2>${Sync.chip()}${filterBar()}`;
     /* With no filter, tasks in progress are gathered at the top instead of in the lists below. */
     const rest = l => ui.status === 'all' ? l.filter(t => !t.wip) : shown(l);
     const wip = liveTasks().filter(t => t.wip);
@@ -859,6 +863,7 @@ const views = {
       <label for="f_title">App name</label><input type="text" id="f_title" data-field="title" value="${esc(appName())}">
       <label for="f_theme">Theme</label><select id="f_theme" data-field="theme">${[['auto','Follow phone'],['light','Light'],['dark','Dark']]
         .map(([v,l]) => `<option value="${v}" ${data.theme===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      ${Sync.card()}
       <h2>Safe storage</h2><div class="card"><b>Persistent storage:</b> <span id="persist">${status}</span>
         ${persisted === false ? btn('persist','check','Ask again','','wide') : ''}
         <div class="muted">Data is saved on this phone after every change.</div></div>
@@ -1451,6 +1456,7 @@ async function replaceData(next, message) {
   catch { return toast('Could not keep a safety copy, so nothing was changed'); }
   previous = copy;
   next.lastBackup = data.lastBackup;
+  await Sync.replaced();
   stopSelecting(); hideUndo();
   data = next; commit(); toast(message);
 }

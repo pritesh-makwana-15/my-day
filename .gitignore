@@ -1,0 +1,28 @@
+# secrets and signing keys
+.env
+.env.*
+client_secret*.json
+*credentials*.json
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+
+# backups that contain personal data
+my-day-backup-*.json
+exam-backup-*.json
+exam-tracker-backup-*.json
+my-planner-backup-*.json
+*backup*.json
+
+# Android build tools and output
+android-tools/
+*.apk
+*.aab
+
+# editor and system files
+node_modules/
+.vscode/
+Thumbs.db
+desktop.ini
