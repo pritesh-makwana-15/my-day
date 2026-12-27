@@ -199,7 +199,9 @@ window.Sync = (() => {
         data = blank();
         data.theme = theme;
       }
-      apply(cloud.items);
+      /* After a restore or undo, what was just brought back wins over an older "deleted" mark. */
+      const back = state.paused && mode === 'combine' ? flatten(data) : null;
+      apply(cloud.items.filter(it => !(it.deleted && back?.has(it.collection + '|' + it.id))));
       state.items = {};
       const mine = flatten(data);
       for (const it of cloud.items) {
@@ -397,6 +399,33 @@ window.Sync = (() => {
     toast('Signed out');
   }
 
+  /* "Delete all data": clears this device and marks every item deleted in the Sheet. */
+  async function wipe(empty) {
+    await readState();
+    if (!state) { await replaceLocal(empty); return 'phone'; }
+    if (!navigator.onLine || !signedIn()) return 'Connect to the internet and sign in first, so the Sheet is cleared too.';
+    error = '';
+    await run(true);                                   // take everything from the Sheet first
+    await readState();
+    if (error || !state?.linked || waiting()) return 'Sync did not finish. Nothing was deleted.';
+    await locked(async () => {
+      await readState();
+      await replaceLocal(empty);
+      state.allowDeletes = true;
+      diff();
+      await writeState();
+    });
+    await run(true);
+    await readState();
+    return error || waiting() ? 'Deleted here. The Sheet will be cleared at the next sync.' : 'both';
+  }
+  async function replaceLocal(empty) {
+    await keepCopy();                                  // for "Undo" in Settings
+    empty.lastBackup = data.lastBackup;
+    data = empty;
+    await save();
+  }
+
   /* After a restore or reset, an older copy must not be pushed over the account. */
   async function replaced() {
     await locked(async () => {
@@ -432,5 +461,5 @@ window.Sync = (() => {
     run(false, true);
   }
 
-  return {card, paint, start, forget, replaced, changed: () => { if (state) soon(); }, run};
+  return {card, paint, start, forget, replaced, wipe, changed: () => { if (state) soon(); }, run};
 })();

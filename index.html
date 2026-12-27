@@ -259,6 +259,7 @@ const syncState = change => new Promise(done => {
 });
 window.Sync = {
   card: () => '', paint() {}, changed() {},
+  wipe: async () => 'Still loading. Try again in a moment.',
   forget: () => syncState(os => os.delete('sync')),
   replaced: () => syncState((os, s) => { if (s) os.put({...s, linked: false, paused: true, since: 0, items: {}}, 'sync'); })
 };
@@ -403,36 +404,10 @@ function normalize(raw) {
   return out;
 }
 
+/* A new browser starts empty. Only the (empty) Exams project is there, so its tools stay usable. */
 function defaults() {
-  const subjects = ['C','FCO','DBMS','JAVA','WTP'].map(n => ({
-    id: 's_'+n, name: n, units: [1,2,3,4,5].map(i => ({id: `u_${n}_${i}`, name: 'Unit '+i}))
-  }));
-  const tasks = [];
-  const add = (date, slot, sub, units, type='study', note='') => tasks.push({
-    id: 't'+tasks.length, date, slot, subjectId: sub ? 's_'+sub : '',
-    unitIds: units.map(i => `u_${sub}_${i}`), type, note, done: false
-  });
-  const M='Morning', A='Afternoon', E='Evening', AM='6:00–9:30 AM', PM='After 4 PM', all=[1,2,3,4,5];
-  add('2026-12-27',M,'C',[1]);   add('2026-12-27',A,'C',[2,3]);    add('2026-12-27',E,'FCO',[1]);  add('2026-12-27',E,'WTP',[1]);
-  add('2026-12-28',M,'C',[4,5]); add('2026-12-28',A,'FCO',[2,3]);  add('2026-12-28',E,'DBMS',[1]);
-  add('2026-12-29',M,'FCO',[4,5]); add('2026-12-29',A,'DBMS',[2,3]); add('2026-12-29',E,'JAVA',[1]);
-  add('2026-12-30',M,'DBMS',[4,5]); add('2026-12-30',A,'JAVA',[2,3]); add('2026-12-30',E,'WTP',[2]);
-  add('2026-12-31',M,'JAVA',[4,5]); add('2026-12-31',A,'WTP',[3,4,5]); add('2026-12-31',E,'C',[],'revision','Full revision');
-  const R='revision';
-  add('2027-01-01',AM,'C',all,R);     add('2027-01-01',PM,'FCO',all,R);
-  add('2027-01-02',AM,'FCO',all,R);   add('2027-01-02',PM,'DBMS',all,R);
-  add('2027-01-03',M,'DBMS',[1,2,3],R); add('2027-01-03','10 AM–1 PM','DBMS',[4,5],R); add('2027-01-03',PM,'JAVA',all,R);
-  add('2027-01-04',AM,'DBMS',all,R);  add('2027-01-04',PM,'JAVA',all,R);
-  add('2027-01-05',AM,'JAVA',all,R);  add('2027-01-05',PM,'WTP',all,R);
-  add('2027-01-06',AM,'WTP',all,R);   add('2027-01-06',PM,'',[],'rest','Exams over. Rest!');
-  const exams = [['C','2027-01-01'],['FCO','2027-01-02'],['DBMS','2027-01-04'],['JAVA','2027-01-05'],['WTP','2027-01-06']]
-    .map(([n,date]) => ({id:'e_'+n, subjectId:'s_'+n, date, start:'10:00', end:'13:00'}));
-  const routine = [
-    ['6:00–7:30 AM','Revise Units 1, 2'],['7:30 AM','Breakfast'],['8:00–9:00 AM','Revise Units 3–5'],['9:00 AM','Travel'],
-    ['10:00 AM–1:00 PM','Exam'],['1:00–4:00 PM','Rest'],['4:00–5:30 PM','Next subject: Units 1, 2'],['5:30 PM','Break'],
-    ['6:00–7:30 PM','Next subject: Units 3, 4'],['7:30 PM','Dinner'],['8:00–9:00 PM','Next subject: Unit 5'],['10:00 PM','Sleep']
-  ].map(([time,text],i) => ({id:'r'+i, time, text}));
-  return normalize({app:'exam-tracker', version:1, name:'', title:'My Day', subjects, tasks, exams, routine});
+  return normalize({app:'exam-tracker', version:VERSION, title:'My Day', projects:[examProject()],
+    subjects:[], tasks:[], exams:[], routine:[], habits:[], memos:[]});
 }
 
 /* ================= storage (IndexedDB) ================= */
@@ -565,7 +540,7 @@ function showError(message) {
     ${db ? '<button class="wide" data-act="rescueFile">' + icon('import') + 'Restore from a backup file</button>' : ''}
     ${db && old ? '<button class="wide" data-act="rescueOld">' + icon('reset') + 'Use the old saved copy</button>' : ''}
     <button class="wide" data-act="rescueDownload">${icon('export')}Download what is stored</button>
-    ${db ? '<button class="wide danger" data-act="rescueFresh">Start fresh</button>' : ''}</div>`;
+    ${db ? '<button class="wide danger" data-act="rescueFresh">Start empty</button>' : ''}</div>`;
 }
 /* Replaces unreadable or missing data with a chosen copy, keeping whatever was there. */
 async function rescue(next) {
@@ -1041,7 +1016,7 @@ const views = {
       ${btn('backup','export','Backup to phone','','primary wide')}
       ${btn('restore','import','Restore from a backup','','wide')}
       ${previous ? btn('undoReplace','reset','Undo last restore or reset','','wide') : ''}
-      ${btn('reset','reset','Reset to default data','','wide danger')}</div>`;
+      ${btn('wipe','delete','Delete all data','','wide danger')}</div>`;
   },
 
   trash() {
@@ -1223,7 +1198,7 @@ const newTask = over => clean.tasks({id:uid(), type:'task', ...over});
 function taskForm(task, date, projectId) {
   const t = task ?? newTask({date: date ?? today(), projectId: projectId ?? ''});
   const isExam = id => project(id)?.kind === 'exam';
-  if (!task && isExam(t.projectId)) Object.assign(t, {type:'study', slot:'Morning', subjectId:data.subjects[0]?.id ?? ''});
+  if (!task && isExam(t.projectId) && data.subjects.length) Object.assign(t, {type:'study', slot:'Morning', subjectId:data.subjects[0]?.id ?? ''});
   const form = openForm(task ? 'Edit / move task' : 'Add task', `
     ${field('Task name','title',t.title,'text','autocomplete="off"')}
     ${whenFields(t)}
@@ -1824,9 +1799,18 @@ const actions = {
   restore: () => $('#file').click(),
   importTasks: () => $('#importfile').click(),
   undoReplace: () => { if (confirm('Go back to the data from before the last restore or reset?')) replaceData(normalize(JSON.parse(previous)), 'Previous data is back'); },
-  reset: () => {
-    if (confirm('Reset everything to the default data?\n\nAll your projects, tasks, habits, notes and Trash are removed. Back up first if unsure.'))
-      replaceData(defaults(), 'Reset done');
+  wipe: async () => {
+    const yes = await ask('Delete all data?', 'Removes all projects, tasks, subjects, units, exams, routine, habits, notes and Trash, on this device and in your Google Sheet.\n\nYour login and settings stay.\n' +
+      (data.lastBackup ? 'Last backup: ' + fmtWhen(data.lastBackup) : 'You have NOT backed up yet.'), [['yes','Delete all']]);
+    if (!yes) return;
+    const empty = defaults();
+    empty.name = data.name; empty.title = data.title; empty.theme = data.theme;
+    stopSelecting(); hideUndo();
+    const result = await Sync.wipe(empty);
+    render();
+    if (result === 'both') toast('Deleted here and in the Sheet');
+    else if (result === 'phone') toast('Deleted on this device');
+    else ask('Delete all data', result, []);
   },
 
   rescueFile: () => $('#file').click(),
@@ -1839,7 +1823,7 @@ const actions = {
     text ||= oldCopy();
     text ? download(text, `my-day-recovered-${today()}.json`) : toast('Nothing is stored');
   },
-  rescueFresh: () => { if (confirm('Start with default data? Restore a backup instead if you have one.')) rescue(defaults()); }
+  rescueFresh: () => { if (confirm('Start empty? Restore a backup instead if you have one.')) rescue(defaults()); }
 };
 
 function swap(list, i, j) { if (i >= 0 && j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; commit(); } }

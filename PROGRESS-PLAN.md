@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.1.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.2.0).
 
 ## 1. Screens and features
 
@@ -15,7 +15,7 @@ Status: Progress tree, sync line and Import are **built and published** (app ver
 | Progress | See part 3 |
 | More | Habits, Notes, Settings and backup, Trash |
 
-Other features: add and edit tasks (date range, time range, priority, repeat, subtasks), the "+" button, Select mode, Undo, Trash, light and dark mode, backup and restore, reset, works offline, installs on the phone, Google sign-in and Sheet sync.
+Other features: add and edit tasks (date range, time range, priority, repeat, subtasks), the "+" button, Select mode, Undo, Trash, light and dark mode, backup and restore, delete all data, works offline, installs on the phone, Google sign-in and Sheet sync.
 
 ## 2. How data is stored
 
@@ -85,7 +85,10 @@ A task needs only a `title`. Optional: `project`, `date`, `endDate` (YYYY-MM-DD)
 
 Swiping down does not reload. A new version shows "Update available" with an Update button. Reload keeps your screen.
 
-## 8. Still to do
+## 8. Empty start and Delete all data
 
-- Remove the built-in starter data (subjects, units, exams, routine, sample tasks) and clear it from the app and Sheet. **Waiting for your "yes".**
+A new browser starts empty, with only an empty Exams project. **Settings → Delete all data** clears this device and marks every row deleted in the Sheet. Login, settings and column names stay. To get data back: restore a backup, then **Sync now → Combine**.
+
+## 9. Still to do
+
 - Android APK: after 6 January.
