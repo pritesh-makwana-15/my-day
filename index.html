@@ -16,6 +16,10 @@
 :root[data-theme=dark]{--bg:#0f1117;--card:#191c26;--text:#eceef6;--muted:#9aa0b8;--line:#2b3040;--accent:#8b83ff;--on:#11121a;--soft:#262449;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+/* swiping down must not reload the page */
+html,body{overscroll-behavior-y:contain}
+dialog,.preview{overscroll-behavior:contain}
+#updatebar{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 14px;font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
 .wrap{max-width:640px;margin:0 auto}
@@ -211,6 +215,7 @@ dialog[open]::backdrop{animation:fade .18s ease}
 <body>
 <header><div class="wrap"><button id="backbtn" aria-label="Back" hidden></button><h1 id="apptitle">My Day</h1><span id="apptoday" class="muted"></span><button id="selectbtn" hidden>Select</button><button id="themebtn" aria-label="Toggle dark mode"></button></div></header>
 <div id="syncbar" role="status"><div><div class="wrap" id="syncbarin"></div></div></div>
+<div id="updatebar" role="status" hidden>Update available <button id="updatenow" class="primary">Update</button></div>
 <main class="wrap" id="main"><p class="muted" data-loading>Loading your data…</p></main>
 <nav><div class="wrap" id="nav"></div></nav>
 <dialog id="dlg"></dialog>
@@ -464,11 +469,24 @@ function save() {
   return saving;
 }
 function commit() { save(); render(); }
+/* Takes in newer data but keeps the same objects, so an open form still saves into them. */
+function adopt(next) {
+  for (const k of LISTS) {
+    const old = new Map(data[k].map(x => [x.id, x]));
+    next[k] = next[k].map(x => {
+      const was = old.get(x.id);
+      if (!was) return x;
+      for (const key of Object.keys(was)) delete was[key];
+      return Object.assign(was, x);
+    });
+  }
+  Object.assign(data, next);
+}
 async function reloadData() {
   const text = await get('data');
   if (text === undefined) return;
-  data = normalize(JSON.parse(text)); rev = await get('rev') || 0;
-  $('#dlg2').close(); $('#dlg').close(); $('#ask').close(); stopSelecting(); hideUndo();
+  adopt(normalize(JSON.parse(text))); rev = await get('rev') || 0;
+  stopSelecting(); hideUndo();
   render();
 }
 if (channel) channel.onmessage = () => { if (canSave && !saving) reloadData().catch(() => {}); };
@@ -510,8 +528,11 @@ async function start() {
     return showError('Your data could not be loaded (' + (e?.message || e?.name || 'unknown error') + ').');
   }
   canSave = true;
+  const kept = keptScreen();
+  if (kept) { route = kept.route; Object.assign(ui, kept.ui, {reorder:false}); kept.open.forEach(k => openNodes.add(k)); }
   history.replaceState(route, '');
   render();
+  if (kept) { restoreDrafts(kept.drafts); scrollTo(0, kept.y); }
   askPersist();
   loadSync();
 }
@@ -999,6 +1020,32 @@ function memoList() {
   return list.map(memoCard).join('') || empty(q ? 'No notes match.' : 'No notes yet.');
 }
 
+/* ================= keeping your place ================= */
+/* Kept only while this window lives: it survives a reload, not closing the app. */
+const SCREEN = 'myDay.screen';
+const draftKey = f => f.dataset.date + '|' + f.dataset.project;
+const drafts = () => [...document.querySelectorAll('#main [data-quick]')].filter(f => f.elements.title.value)
+  .map(f => ({key:draftKey(f), text:f.elements.title.value, focus:document.activeElement === f.elements.title}));
+function restoreDrafts(list) {
+  for (const d of list) {
+    const form = [...document.querySelectorAll('#main [data-quick]')].find(f => draftKey(f) === d.key);
+    if (!form) continue;
+    form.elements.title.value = d.text;
+    if (d.focus) form.elements.title.focus({preventScroll:true});
+  }
+}
+function keepScreen() {
+  if (!canSave) return;
+  try { sessionStorage.setItem(SCREEN, JSON.stringify({route, ui, open:[...openNodes], y:scrollY, drafts:drafts()})); } catch {}
+}
+function keptScreen() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SCREEN));
+    return s && TABS.some(([id]) => id === s.route?.tab) && (!s.route.view || views[s.route.view]) ? s : null;
+  } catch { return null; }
+}
+addEventListener('pagehide', keepScreen);
+
 /* ================= navigation and drawing ================= */
 let route = {tab:'today', view:'', id:''};
 function go(next) {
@@ -1067,7 +1114,9 @@ function render() {
   $('#backbtn').innerHTML = icon('back');
   const same = screenKey() === lastScreen, before = same ? snapshot() : null;
   lastScreen = screenKey();
+  const typed = same ? drafts() : [];
   $('#main').innerHTML = views[route.view || route.tab]();
+  restoreDrafts(typed);
   $('#nav').innerHTML = TABS.map(([id,label]) => `<button data-tab="${id}" ${id===route.tab?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('');
   document.body.classList.toggle('detail', route.view === 'task');
   drawSelection();
@@ -1830,7 +1879,22 @@ setInterval(refresh, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
 /* ================= start, install and offline support ================= */
-if (location.protocol.startsWith('http')) navigator.serviceWorker?.register('sw.js').catch(() => {});
+let updating = false;   // only a tap on Update may reload the page
+function watchForUpdate(reg) {
+  const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) $('#updatebar').hidden = false; };
+  offer();
+  reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', offer));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  $('#updatenow').onclick = async () => {
+    updating = true;
+    await save(); keepScreen();
+    reg.waiting ? reg.waiting.postMessage('update') : location.reload();
+  };
+}
+if (location.protocol.startsWith('http') && navigator.serviceWorker) {
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(watchForUpdate).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) location.reload(); });
+}
 start();
 </script>
 </body>

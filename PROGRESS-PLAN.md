@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (version v11).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.0.0).
 
 ## 1. Screens and features
 
@@ -81,7 +81,11 @@ A task needs only a `title`. Optional: `project`, `date`, `endDate` (YYYY-MM-DD)
 
 "Synced" shows for 3 seconds after opening or returning, then hides. "Sync failed", "Sign in again" and "Waiting to sync" stay. The last sync time is in Settings.
 
-## 7. Still to do
+## 7. Reload and updates
+
+Swiping down does not reload. A new version shows "Update available" with an Update button. Reload keeps your screen.
+
+## 8. Still to do
 
 - Remove the built-in starter data (subjects, units, exams, routine, sample tasks) and clear it from the app and Sheet. **Waiting for your "yes".**
 - Android APK: after 6 January.
