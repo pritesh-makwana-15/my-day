@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d4ed8">
+<meta name="theme-color" content="#FFFCF5">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Day">
@@ -12,8 +12,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/app-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/app-touch-180.png">
 <style>
-:root{--bg:#f4f5fb;--card:#fff;--text:#171a2b;--muted:#626880;--line:#e2e4ef;--accent:#4f46e5;--on:#fff;--soft:#eceafd;--ok:#15803d;--warn:#b45309;--bad:#c02626}
-:root[data-theme=dark]{--bg:#0f1117;--card:#191c26;--text:#eceef6;--muted:#9aa0b8;--line:#2b3040;--accent:#8b83ff;--on:#11121a;--soft:#262449;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
+/* every colour comes from here; project colours are the user's own */
+:root{--bg:#F5F1E8;--card:#FFFCF5;--field:#EFE9DC;--line:#DED6C4;--text:#1F2233;--muted:#5A5E72;--accent:#4F46E5;--on:#FFFFFF;--soft:#ECEAFD;--track:#E5DECD;--ok:#166534;--warn:#92500B;--bad:#B42318;--onwip:#FFFFFF;--onbadge:#FFFFFF;--shadow:#0005;--scrim:#0008}
+:root[data-theme=dark]{--bg:#111218;--card:#1A1C27;--field:#232634;--line:#31354A;--text:#F1F2F8;--muted:#A6ABC2;--accent:#8B83FF;--on:#111218;--soft:#262449;--track:#2A2E42;--ok:#4ADE80;--warn:#FBBF24;--bad:#F87171;--onwip:#111218}
+::placeholder{color:var(--muted);opacity:1}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 /* swiping down must not reload the page */
@@ -23,6 +25,7 @@ dialog,.preview{overscroll-behavior:contain}
 #updatebar button{min-height:32px;padding:2px 12px}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+header{background:var(--card)}
 .wrap{max-width:640px;margin:0 auto}
 header .wrap{display:flex;align-items:center;gap:10px}
 #apptoday{flex:1 0 auto;font-size:.85rem;white-space:nowrap}
@@ -43,15 +46,15 @@ main>.muted{margin-bottom:12px}
 .muted{color:var(--muted);font-size:.85rem}
 .pre{white-space:pre-wrap}
 button,input,select,textarea{font:inherit;color:inherit}
-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;min-width:40px;padding:6px 12px;cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--field);border-radius:10px;min-height:40px;min-width:40px;padding:6px 12px;cursor:pointer}
 .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
 button.danger{color:var(--bad)}
 button.ghost{border:0;background:none;padding:4px 6px;color:var(--muted)}
 button.on{color:var(--accent)}
-button:disabled{opacity:.3;cursor:default}
+button:disabled{opacity:.7;color:var(--muted);cursor:default}
 .wide{width:100%;margin-top:6px}
-input[type=text],input[type=search],input[type=date],input[type=number],input[type=time],select,textarea{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:42px}
+input[type=text],input[type=search],input[type=date],input[type=number],input[type=time],select,textarea{width:100%;min-width:0;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:42px}
 textarea{min-height:90px;resize:vertical}
 label{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 8px}
 dialog p{margin:8px 0 12px}
@@ -70,7 +73,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;font-size:.85rem}
 .actions button.ghost,.row button.ghost{min-width:40px;padding:4px;gap:4px;font-size:.85rem}
 .actions .ic,.row button.ghost .ic{width:18px;height:18px}
-.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:8px 0}
+.bar{height:10px;border-radius:99px;background:var(--track);overflow:hidden;margin:8px 0}
 .bar i{display:block;height:100%;background:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .chip{font-size:.8rem;border:1px solid var(--line);border-radius:8px;padding:2px 8px}
@@ -79,9 +82,9 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .chip.none{border-style:dashed;color:var(--muted)}
 .big{font-size:1.9rem;font-weight:700;line-height:1.1}
 .count{text-align:right;font-weight:700;color:var(--accent);white-space:nowrap}
-.day.past{opacity:.6}
+.day.past{opacity:.8}
 .day.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.badge{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:#fff;flex:none}
+.badge{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:var(--onbadge);flex:none}
 .link{cursor:pointer}
 .seg{display:flex;gap:6px;margin:0 0 12px}
 .seg button{flex:1;min-width:0;padding:6px 4px;font-size:.85rem}
@@ -91,7 +94,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .item.done>.row>b{text-decoration:line-through;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
-.cal button{flex-direction:column;gap:2px;min-width:0;min-height:44px;padding:2px;border-color:transparent;font-size:.9rem}
+.cal button{flex-direction:column;gap:2px;min-width:0;min-height:44px;padding:2px;border-color:transparent;background:transparent;font-size:.9rem}
 .cal button.today{border-color:var(--accent);font-weight:700}
 .cal button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
 .cal .dots{display:flex;gap:2px;height:6px}
@@ -132,7 +135,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 #syncbarin button{min-height:32px;padding:2px 10px}
 .sync.ok{color:var(--ok)}.sync.warn{color:var(--warn)}.sync.bad{color:var(--bad)}
 #gsibtn{min-height:44px;margin:8px 0;color-scheme:light}
-.tag.wip{background:var(--warn);color:var(--card)}
+.tag.wip{background:var(--warn);color:var(--onwip)}
 .task.wip{border-left:4px solid var(--warn);padding-left:8px}
 /* one task card for every list: checkbox, details, three icon buttons */
 .task.tcard{flex-direction:column;align-items:stretch;gap:0;padding:6px 0}
@@ -145,7 +148,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(
 .tbtns button.wipbtn{color:var(--warn)}
 .tbtns button.wipbtn[aria-pressed=true]{background:var(--soft)}
 .tbtns button.wipbtn[aria-pressed=true] .ic{fill:currentColor}
-.taskbar button[data-v=wip][aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:var(--card)}
+.taskbar button[data-v=wip][aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:var(--onwip)}
 .tcard .sublist{padding-left:28px}
 .task.tcard.wip{padding-left:10px}
 .trow>input[type=checkbox]{align-self:center}
@@ -187,7 +190,7 @@ nav button{flex-direction:column;gap:2px;flex:1;min-width:0;border:0;background:
 nav .ic{width:24px;height:24px}
 nav button[aria-current=page]{color:var(--accent);font-weight:700}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);width:min(440px,calc(100vw - 24px));max-height:90vh;padding:16px;overflow:auto}
-dialog::backdrop{background:#0008}
+dialog::backdrop{background:var(--scrim)}
 dialog h3{margin:0}
 .err{color:var(--bad);margin:10px 0 0;font-size:.9rem}
 .err:empty{display:none}
@@ -197,9 +200,9 @@ dialog h3{margin:0}
 #toast:empty{display:none}
 body.selecting #toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 /* two floating buttons: "+" on top, Sync 8px below it, both above the menu */
-#fab,#syncfab{position:fixed;z-index:6;border-radius:50%;padding:0;box-shadow:0 3px 10px #0005}
+#fab,#syncfab{position:fixed;z-index:6;border-radius:50%;padding:0;box-shadow:0 3px 10px var(--shadow)}
 #fab{right:14px;bottom:calc(121px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;background:var(--accent);border-color:var(--accent);color:var(--on)}
-#syncfab{right:16px;bottom:calc(69px + env(safe-area-inset-bottom));width:44px;height:44px;min-width:44px;background:var(--card);color:var(--accent)}
+#syncfab{right:16px;bottom:calc(69px + env(safe-area-inset-bottom));width:44px;height:44px;min-width:44px;background:var(--field);color:var(--accent)}
 #fab .ic{width:26px;height:26px}
 #syncfab.spin .ic{animation:turn 1s linear infinite}
 #syncfab.ok{color:var(--ok);border-color:var(--ok)}
@@ -693,7 +696,7 @@ function donut(parts, total) {
     return c;
   }).join('');
   return `<div class="donut"><svg viewBox="0 0 42 42" role="img" aria-label="${parts.map(p => p.label + ' ' + p.n).join(', ')}">
-      <circle r="15.9155" cx="21" cy="21" fill="none" stroke="var(--soft)" stroke-width="6"/>${ring}
+      <circle r="15.9155" cx="21" cy="21" fill="none" stroke="var(--track)" stroke-width="6"/>${ring}
       <text x="21" y="21" text-anchor="middle" class="dnum">${total}</text><text x="21" y="26" text-anchor="middle" class="dlab">tasks</text></svg>
     <ul>${parts.map(p => `<li><i style="background:${p.color}"></i><span class="grow">${p.label}</span><b>${p.n}</b><span class="muted">${total ? Math.round(p.n*100/total) : 0}%</span></li>`).join('')}</ul></div>`;
 }
@@ -1192,7 +1195,7 @@ function applyChrome() {
   const dark = data.theme === 'dark' || (data.theme === 'auto' && darkQuery.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  $('meta[name=theme-color]').content = dark ? '#0f1117' : '#1d4ed8';
+  $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
   $('#themebtn').innerHTML = icon(dark ? 'sun' : 'moon');
   $('#apptitle').textContent = document.title = appName();
   const now = new Date(), part = o => now.toLocaleDateString('en-GB', o);

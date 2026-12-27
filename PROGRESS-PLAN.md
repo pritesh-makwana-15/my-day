@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.6.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.7.0).
 
 ## 1. Screens and features
 
@@ -105,6 +105,10 @@ Every project can have its own tabs after "Tasks" (Exams keeps its three first).
 
 A round Sync button sits under "+" on main screens: spins, then shows a tick only when the Sheet saved everything. Spacing is 12px between cards and 8px under titles.
 
-## 13. Still to do
+## 13. Colours (v1.7.0)
+
+All colours come from CSS variables at the top of index.html. Light mode is warm cream, dark mode deep blue-grey. Project colours are unchanged.
+
+## 14. Still to do
 
 - Android APK: after 6 January.

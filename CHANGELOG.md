@@ -7,3 +7,4 @@
 - v1.4.0 (2026-12-27): 7-day login with script sessions; "Please sign in again"; sign out from all devices; switching account hides the other account's data. Needs a new Apps Script version.
 - v1.5.0 (2026-12-27): Custom tabs in every project, with tickable items and sub-items; in Add Task, Progress, sync, backup and import.
 - v1.6.0 (2026-12-27): Floating Sync button under "+"; same spacing on all pages (12px / 8px); more room at the bottom.
+- v1.7.0 (2026-12-27): New colours for light (warm cream) and dark mode from shared CSS variables; phone theme colour matches.
