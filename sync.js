@@ -206,7 +206,18 @@ window.Sync = (() => {
     const projects = new Map(), items = new Map(), units = new Map();
     match('projects', p => p.kind + '|' + low(p.name), (x, t) => projects.set(x.id, t.id));
     for (const x of [...data.subjects, ...data.tasks]) if (projects.has(x.projectId)) x.projectId = projects.get(x.projectId);
-    match('subjects', s => (s.projectId ?? '') + '|' + low(s.name), (x, t) => {
+    /* Tabs made on this phone are added to the account's copy of the project. */
+    const tabs = new Map();
+    for (const p of data.projects) {
+      const t = theirs('projects').find(t => t.id === p.id);
+      for (const tab of t ? p.tabs ?? [] : []) {
+        const same = (t.tabs ?? []).find(v => v.id === tab.id || low(v.name) === low(tab.name));
+        if (!same) patches.push(['projects', t.id, y => { (y.tabs ??= []).push(tab); }]);
+        else if (same.id !== tab.id) tabs.set(tab.id, same.id);
+      }
+    }
+    for (const x of [...data.subjects, ...data.tasks]) if (tabs.has(x.tabId)) x.tabId = tabs.get(x.tabId);
+    match('subjects', s => (s.projectId ?? '') + '|' + (s.tabId ?? '') + '|' + low(s.name), (x, t) => {
       items.set(x.id, t.id);
       for (const u of x.units) {
         const same = t.units.find(v => low(v.name) === low(u.name));

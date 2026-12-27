@@ -1,6 +1,6 @@
 # My Day: how it works
 
-Status: Progress tree, sync line and Import are **built and published** (app version v1.4.0).
+Status: Progress tree, sync line and Import are **built and published** (app version v1.5.0).
 
 ## 1. Screens and features
 
@@ -97,6 +97,10 @@ Every project has its own items with optional sub-items. They are stored like su
 
 Google sign-in once; the script then issues a random session for 7 days and keeps only its hash in Script Properties. Every request checks it. Deploy: paste apps-script/Code.gs, then Manage deployments → Edit → New version.
 
-## 11. Still to do
+## 11. Custom tabs (v1.5.0)
+
+Every project can have its own tabs after "Tasks" (Exams keeps its three first). Each tab has its own items and sub-items that can be ticked. Deleting a tab moves it and its items to Trash and keeps tasks. No Sheet or script change.
+
+## 12. Still to do
 
 - Android APK: after 6 January.
